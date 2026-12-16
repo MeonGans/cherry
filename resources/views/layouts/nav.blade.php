@@ -1,6 +1,7 @@
 @php
     $activeGroup = match (true) {
         request()->routeIs('admin.dashboard') => 'overview',
+        request()->routeIs('admin.python-test.*') => 'testing',
         request()->routeIs('list', 'random_list', 'sessions.*', 'users.*', 'cherries.*') => 'camp',
         request()->routeIs('test.*', 'sorting2.*', 'wednesday-quest-routes.*', 'wednesday.quest.*', 'zootopia-quest-routes.*', 'zootopia.quest.*') => 'games',
         request()->routeIs('votes.*') => 'votes',
@@ -19,6 +20,15 @@
                 ['label' => 'Рандомний список', 'route' => 'random_list', 'active' => 'random_list', 'icon' => 'shuffle'],
                 ['label' => 'Сесії', 'route' => 'sessions.index', 'active' => 'sessions.*', 'icon' => 'calendar'],
                 ['label' => 'Облік Черіків', 'route' => 'cherries.index', 'active' => 'cherries.*', 'icon' => 'spark'],
+            ],
+        ],
+        [
+            'key' => 'testing',
+            'label' => 'Тестування',
+            'icon' => 'testing',
+            'items' => [
+                ['label' => 'Результати з Python', 'route' => 'admin.python-test.index', 'active' => 'admin.python-test.*', 'icon' => 'list'],
+                ['label' => 'Відкрити тест з Python', 'route' => 'python-test.index', 'active' => 'python-test.*', 'target' => true, 'icon' => 'play'],
             ],
         ],
         [
@@ -65,6 +75,7 @@
     ];
 
     $navIcons = [
+        'testing' => '<rect opacity="0.5" x="5" y="4" width="14" height="17" rx="2" fill="currentColor"/><path d="M9 3h6v4H9zM8.5 13l2.5 2.5 4.5-5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
         'dashboard' => '<path opacity="0.5" d="M4 13h6V4H4v9ZM14 20h6V4h-6v16ZM4 20h6v-3H4v3Z" fill="currentColor"/><path d="M4 15h6v-2H4v2ZM4 4h6v9H4V4ZM14 4h6v16h-6V4Z" fill="currentColor"/>',
         'camp' => '<path opacity="0.5" d="M12 3.5c-2.2 2.3-4.1 5.6-5.5 9.7L4.9 18c-.3.9.4 1.8 1.3 1.8h11.6c.9 0 1.6-.9 1.3-1.8l-1.6-4.8c-1.4-4.1-3.3-7.4-5.5-9.7Z" fill="currentColor"/><path d="M12 3.5v16.3M8.2 19.8l3.8-7.1 3.8 7.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>',
         'games' => '<path opacity="0.5" d="M6.5 4h11A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5v-11A2.5 2.5 0 0 1 6.5 4Z" fill="currentColor"/><path d="M8.5 9.5h3m-1.5-1.5v3M15.5 9.2v.1M16.8 12v.1M14.2 12v.1M15.5 14.8v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>',

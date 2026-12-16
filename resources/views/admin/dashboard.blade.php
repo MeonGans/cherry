@@ -121,6 +121,10 @@
                         <div class="font-semibold">Сортування</div>
                         <div class="mt-1 text-xs text-white-dark">Командні інструменти</div>
                     </a>
+                    <a href="{{ route('admin.python-test.index') }}" class="rounded border border-white-light p-4 transition hover:border-primary hover:text-primary dark:border-[#1b2e4b]">
+                        <div class="font-semibold">Результати тесту з Python</div>
+                        <div class="mt-1 text-xs text-white-dark">Оцінки й відповіді учнів 9 класу</div>
+                    </a>
                 </div>
             </section>
         </div>

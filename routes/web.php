@@ -1,6 +1,8 @@
 <?php
 
 use App\Http\Controllers\AdminDashboardController;
+use App\Http\Controllers\PythonTestController;
+use App\Http\Controllers\PythonTestResultController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
@@ -36,6 +38,8 @@ use App\Http\Controllers\ZootopiaSafeController;
 Route::middleware(['admin.auth'])->group(function () {
 
     Route::get('/admin', AdminDashboardController::class)->name('admin.dashboard');
+    Route::get('/admin/python-test/results', [PythonTestResultController::class, 'index'])->name('admin.python-test.index');
+    Route::get('/admin/python-test/results/{result}', [PythonTestResultController::class, 'show'])->whereNumber('result')->name('admin.python-test.show');
     Route::get('/', [UserController::class, 'index'])->name('list');
     Route::get('/random_list', [UserController::class, 'random'])->name('random_list');
     Route::get('/users/{user}/edit', [UserController::class, 'edit'])->name('users.edit');
@@ -101,6 +105,14 @@ Route::middleware(['admin.auth'])->group(function () {
     Route::get('/zootopia/routes/{zootopiaQuestRoute}/edit', [ZootopiaQuestRouteController::class, 'edit'])->name('zootopia-quest-routes.edit');
     Route::put('/zootopia/routes/{zootopiaQuestRoute}', [ZootopiaQuestRouteController::class, 'update'])->name('zootopia-quest-routes.update');
     Route::delete('/zootopia/routes/{zootopiaQuestRoute}', [ZootopiaQuestRouteController::class, 'destroy'])->name('zootopia-quest-routes.destroy');
+});
+
+Route::prefix('python-test')->name('python-test.')->controller(PythonTestController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::post('/start', 'start')->name('start');
+    Route::get('/questions', 'questions')->name('questions');
+    Route::post('/submit', 'submit')->name('submit');
+    Route::get('/result', 'result')->name('result');
 });
 
 Route::post('/votes', [VoteController::class, 'store'])->name('votes.store');
