@@ -56,15 +56,15 @@ final class LedgerService
             'human', 'human_adjust' => 'human/'.$detail['revision_id'],
             default => $kind.'/'.$detail['ticket_id'],
         };
-        if ($kind === 'ticket') {
-            abort_if(-$delta > SemesterService::balance($class, $student, $period)['available'], 409);
-            if (StarsClock::now()->format('Y-m-d H:i:s.u') >= $period->window->closes_at) {
-                SemesterService::current($class, true);
-
+        $available = $kind === 'ticket' ? SemesterService::balance($class, $student, $period)['available'] : null;
+        $now = StarsClock::now();
+        if ($period->window?->status === 'scheduled' && $now->format('Y-m-d H:i:s.u') >= $period->window->closes_at) {
+            $period = SemesterService::current($class, true);
+            if ($kind === 'ticket') {
                 return null;
             }
         }
-        $now = StarsClock::now();
+        abort_if($kind === 'ticket' && -$delta > $available, 409);
         $tx = $class->rows('transactions')->insertGetId([
             'class_id' => $class->class_id, 'student_id' => $id, 'action_id' => $action, 'kind' => $kind,
             'business_key' => hash('sha256', $key, true), 'delta' => $delta, 'earned_delta' => $earnedDelta, 'limit_delta' => $delta,

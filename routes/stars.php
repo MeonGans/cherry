@@ -4,6 +4,8 @@ use App\Http\Controllers\Stars\Admin\StarsController;
 use App\Http\Controllers\Stars\Bot\WebhookController;
 use App\Http\Controllers\Stars\Human\SyncController;
 use App\Http\Controllers\Stars\Mini\AccountController;
+use App\Http\Controllers\Stars\Wheel\ProjectorController;
+use App\Http\Controllers\Stars\Wheel\WheelController;
 use App\Services\Stars\Access\Module;
 use Illuminate\Support\Facades\Route;
 
@@ -23,6 +25,25 @@ Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(functio
         Route::post('ledger/grants', 'grant')->name('grant');
     });
 
+    Route::middleware(['web', 'admin.auth'])->group(function () {
+        Route::prefix('admin')->controller(WheelController::class)->group(function () {
+            Route::get('settings', 'index')->name('settings');
+            Route::get('wheel', 'index')->name('wheel');
+            Route::get('wheel/reminder', 'reminder')->name('reminder');
+            Route::post('wheel/events', 'create')->name('event');
+            Route::post('wheel/spins/{spin}/claim', 'claim')->whereNumber('spin')->name('claim');
+            Route::prefix('wheel/events/{event}')->where(['event' => '[0-9]+'])->group(function () {
+                Route::put('exchange', 'exchange')->name('exchange');
+                Route::put('prizes', 'prizes')->name('prizes');
+                Route::post('tickets/{ticket}/void', 'cancel')->whereNumber('ticket')->name('void');
+                Route::get('preview', 'preview')->name('preview');
+                Route::post('{command}', 'command')->whereIn('command', ['start', 'skip', 'spin', 'shown', 'finish'])->name('command');
+            });
+        });
+        Route::get('wheel/{event}/screen', [ProjectorController::class, 'screen'])->whereNumber('event')->name('screen');
+        Route::get('wheel/{event}/state', [ProjectorController::class, 'state'])->whereNumber('event')->name('state');
+    });
+
     Route::prefix('api/human')->middleware(['throttle:30,1,human', 'auth:sanctum'])->group(function () {
         Route::get('context', [SyncController::class, 'context'])->name('human.context');
         Route::post('sync', [SyncController::class, 'sync'])->name('human.sync');
@@ -34,5 +55,7 @@ Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(functio
         Route::post('mini/session', 'session')->name('session');
         Route::get('mini/me', 'me')->name('me');
         Route::get('mini/history', 'history')->name('history');
+        Route::get('mini/tickets', 'tickets')->name('tickets');
+        Route::post('mini/exchanges/{exchange}/tickets', 'buy')->whereNumber('exchange')->name('buy');
     });
 });

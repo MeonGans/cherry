@@ -27,7 +27,7 @@ class FortuneTwoController extends Controller
         $averageValue = $totalQuantity > 0 ? $totalValue / $totalQuantity : 0;
         $canSpin = $availableUnique >= $selectedCount;
         $prizes = $canSpin ? $reel->pickUniquePrizes($products, $selectedCount) : collect();
-        $reelItems = $canSpin ? $reel->buildReelItems($products, $prizes, $selectedCount) : collect();
+        $reelItems = $canSpin ? $reel->buildReelItems($products, $prizes)->map([$reel, 'presentProduct']) : collect();
         $availableCounts = collect(self::PRIZE_COUNTS)
             ->filter(fn (int $count) => $availableUnique >= $count)
             ->values();

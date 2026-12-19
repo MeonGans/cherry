@@ -709,6 +709,12 @@
                 text-align: center;
             }
         }
+        @isset($screen)
+        .fortune2-status-zone {width:92vw;text-align:center;font-size:clamp(20px,3vw,48px);top:6vh}
+        .fortune2-status-zone small {color:var(--gold);font-size:65%}
+        .fortune2-item-inner {display:grid;place-items:center;color:#282050;text-align:center;font-size:clamp(12px,1.5vw,32px)}
+        .fortune2-prize h2 {font-size:clamp(22px,3vw,52px)}
+        @endisset
     </style>
 </head>
 <body>
@@ -726,6 +732,16 @@
     <audio src="{{ asset('fort/audio/onion-capers-by-kevin-macleod-from-filmmusic-io.mp3') }}" data-audio preload="auto"></audio>
 
     <div class="fortune2-status-zone">
+        @isset($screen)
+            @if($nowPlaying = $screen['current'])
+                <strong>Зараз · №{{ $nowPlaying['number'] }} · {{ $nowPlaying['alias'] }}</strong>
+                @if($upNext = $screen['next'])
+                    <small>Далі · №{{ $upNext['number'] }} · {{ $upNext['alias'] }}</small>
+                @endif
+            @else
+                <strong>{{ $screen['finished'] ? 'Дякуємо за участь!' : 'Колесо фортуни · Stars' }}</strong>
+            @endif
+        @else
         @if(session('success'))
             <div class="fortune2-status is-success" data-auto-hide>{{ session('success') }}</div>
         @endif
@@ -739,8 +755,10 @@
                 Доступно різних призів: {{ $availableUnique }}. Для цього режиму потрібно {{ $selectedCount }}.
             </div>
         @endif
+        @endisset
     </div>
 
+    @if(!isset($screen) || $canSpin)
     <section class="fortune2-stage" aria-label="Прокрут призів">
         <div class="fortune2-machine">
             <div class="fortune2-flow" aria-hidden="true"></div>
@@ -757,18 +775,24 @@
                     @foreach($reelItems as $index => $item)
                         <li class="fortune2-item {{ $index >= $targetStartIndex && $index < ($targetStartIndex + $selectedCount) ? 'is-winning' : '' }}">
                             <div class="fortune2-item-inner">
-                                <img src="{{ $item['image_url'] }}" alt="{{ $item['name'] }}">
+                                @if($item['image_url'])
+                                    <img src="{{ $item['image_url'] }}" alt="{{ $item['name'] }}">
+                                @else
+                                    <strong>{{ $item['name'] }}</strong>
+                                @endif
                             </div>
                         </li>
                     @endforeach
                 </ul>
             </div>
 
+            @unless(isset($screen))
             <div class="fortune2-controls">
                 <button type="button" class="fortune2-spin" data-spin {{ $canSpin ? '' : 'disabled' }}>
                     Крутити
                 </button>
             </div>
+            @endunless
         </div>
     </section>
 
@@ -778,13 +802,18 @@
                 <div class="fortune2-prizes is-count-{{ $selectedCount }}">
                     @foreach($prizes as $index => $prize)
                         <article class="fortune2-prize" style="--i: {{ $index }};">
-                            <img src="{{ $prize['image_url'] }}" alt="{{ $prize['name'] }}">
+                            @if($prize['image_url'])
+                                <img src="{{ $prize['image_url'] }}" alt="{{ $prize['name'] }}">
+                            @endif
                             <h2>{{ $prize['name'] }}</h2>
+                            @unless(isset($screen))
                             <small>Залишок до списання: {{ $prize['quantity'] }}</small>
+                            @endunless
                         </article>
                     @endforeach
                 </div>
 
+                @unless(isset($screen))
                 <form action="{{ route('fortune.two.catch') }}" method="POST" class="fortune2-claim">
                     @csrf
                     @foreach($prizes as $prize)
@@ -793,10 +822,15 @@
                     <button type="submit" data-claim disabled>Забрати приз</button>
                     <span>Після натискання кожен приз спишеться з бази на 1.</span>
                 </form>
+                @endunless
             </div>
         @endif
     </section>
 
+    @else
+        <section class="fortune2-stage"><h1>{{ $screen['current'] ? 'Готуємо обертання…' : 'CherryCamp' }}</h1></section>
+    @endif
+    @unless(isset($screen))
     <nav class="fortune2-picker" aria-label="Кількість призів">
         <span>Призів</span>
         @foreach($allowedCounts as $count)
@@ -817,14 +851,17 @@
         <span>Середня цінність продукції</span>
         <strong>{{ number_format($averageValue, 2, '.', ' ') }}</strong>
     </aside>
+    @endunless
 </main>
 
 <script>
     const app = document.querySelector('[data-fortune-two]');
     const reelWrap = document.querySelector('[data-reel-wrap]');
     const reel = document.querySelector('[data-reel]');
-    const spinButton = document.querySelector('[data-spin]');
-    const claimButton = document.querySelector('[data-claim]');
+    @unless(isset($screen))
+        const spinButton = document.querySelector('[data-spin]');
+        const claimButton = document.querySelector('[data-claim]');
+    @endunless
     const audio = document.querySelector('[data-audio]');
     const canvas = document.querySelector('[data-confetti]');
     const ctx = canvas.getContext('2d');
@@ -948,6 +985,7 @@
     }
 
     function spin() {
+        @unless(isset($screen))
         if (!canSpin || !spinButton || spinButton.disabled) {
             return;
         }
@@ -958,6 +996,7 @@
         if (claimButton) {
             claimButton.disabled = true;
         }
+        @endunless
 
         playAudio();
         burst(80, window.innerWidth * 0.5, window.innerHeight * 0.45);
@@ -970,14 +1009,17 @@
             app.classList.add('is-revealed');
             burst(190, window.innerWidth * 0.5, window.innerHeight * 0.5);
 
+            @unless(isset($screen))
             if (claimButton) {
                 claimButton.disabled = false;
             }
+            @endunless
         }, spinDurationSeconds * 1000);
     }
 
     window.addEventListener('resize', () => {
         sizeCanvas();
+        if (!reel) return;
 
         if (app.classList.contains('is-revealed')) {
             reel.style.transition = 'none';
@@ -989,6 +1031,20 @@
         }
     });
 
+    @isset($screen)
+    const initial = {{ Illuminate\Support\Js::from($screen) }};
+    async function refresh() {
+        try {
+            const response = await fetch({{ Illuminate\Support\Js::from($stateUrl) }}, {cache:'no-store', redirect:'error'});
+            if (response.ok && JSON.stringify(await response.json()) !== JSON.stringify(initial)) {
+                location.reload();
+                return;
+            }
+        } catch {}
+        setTimeout(refresh, 1500);
+    }
+    setTimeout(refresh, 1500);
+    @else
     spinButton?.addEventListener('click', spin);
     document.querySelectorAll('[data-auto-hide]').forEach((element) => {
         window.setTimeout(() => {
@@ -999,9 +1055,15 @@
             element.remove();
         }, 3900);
     });
+    @endisset
     sizeCanvas();
-    setReelToStart();
-    tick();
+    if (reel) {
+        setReelToStart();
+        tick();
+        @isset($screen)
+        if (canSpin) spin();
+        @endisset
+    }
 </script>
 </body>
 </html>

@@ -32,9 +32,13 @@ final class StarsErrors
             429 => ['rate_limit', 'Забагато спроб. Спробуйте пізніше.'],
             default => ['unavailable', 'Stars тимчасово недоступний.'],
         };
+        if ($status === 409 && $e->getMessage() === 'wheel_empty') {
+            $code = 'wheel_empty';
+            $message = 'Для цього квитка немає доступних призів. Поповніть запас або завершіть подію.';
+        }
         $body = ['code' => $code, 'message' => $message, 'request_id' => (string) Str::uuid()];
         if ($request->is('stars/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
-            return redirect()->route('stars.admin')->withErrors([$message]);
+            return redirect()->route($request->is('stars/admin/wheel/*') ? 'stars.wheel' : 'stars.admin', $request->route('event') ? ['event' => $request->route('event')] : [])->withErrors([$message]);
         }
 
         return response()->json($body, $status, ['Cache-Control' => 'no-store']);

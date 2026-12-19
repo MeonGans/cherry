@@ -21,18 +21,23 @@ class Product extends Model
 
     public function getImageUrlAttribute(): string
     {
+        return asset($this->imagePath());
+    }
+
+    public function imagePath(): string
+    {
         if ($this->image_path) {
-            return asset($this->image_path);
+            return $this->image_path;
         }
 
         foreach (['png', 'jpg', 'jpeg'] as $extension) {
             $path = "fort/images/products/{$this->id}.{$extension}";
 
             if (file_exists(public_path($path))) {
-                return asset($path);
+                return $path;
             }
         }
 
-        return asset('assets/images/file-preview.svg');
+        return 'assets/images/file-preview.svg';
     }
 }

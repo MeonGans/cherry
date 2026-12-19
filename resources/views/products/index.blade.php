@@ -1,12 +1,18 @@
 @extends('layouts.app')
 
 @section('content')
+    @isset($starsWheel)
+        @include('stars.admin.wheel')
+    @else
     <div class="panel">
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h5 class="text-lg font-semibold dark:text-white-light">Товари</h5>
                 <p class="text-sm text-white-dark">Керуйте призами, які потрапляють у Колесо фортуни.</p>
             </div>
+            @if(config('stars.enabled'))
+                <a href="{{ route('stars.wheel') }}" class="btn btn-outline-primary">Колесо Stars</a>
+            @endif
             <a href="{{ route('products.create') }}" class="btn btn-primary">Додати товар</a>
         </div>
 
@@ -31,32 +37,7 @@
             @method('PATCH')
         </form>
 
-        <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <input
-                type="search"
-                class="form-input max-w-md"
-                placeholder="Пошук товару"
-                data-table-search="#products-table"
-            >
-            @if($products->isNotEmpty())
-                <button type="submit" form="bulk-update-products" class="btn btn-primary">
-                    Зберегти всі товари
-                </button>
-            @endif
-        </div>
-
-        <div class="table-responsive">
-            <table id="products-table" class="table-hover table">
-                <thead>
-                <tr>
-                    <th class="w-20">#</th>
-                    <th>Товар</th>
-                    <th class="w-40">Кількість</th>
-                    <th class="w-40">Цінність</th>
-                    <th class="w-64 text-right">Дії</th>
-                </tr>
-                </thead>
-                <tbody>
+        <x-product-table :bulk="$products->isNotEmpty()" :camp="true">
                 @forelse($products as $product)
                     <tr data-empty-row>
                         <td>{{ $product->id }}</td>
@@ -122,9 +103,7 @@
                         <td colspan="5" class="text-center text-white-dark">Товарів ще немає.</td>
                     </tr>
                 @endforelse
-                </tbody>
-            </table>
-        </div>
+        </x-product-table>
 
         @if($products->isNotEmpty())
             <div class="mt-5 flex justify-end">
@@ -145,4 +124,5 @@
             </div>
         </div>
     </div>
+    @endisset
 @endsection

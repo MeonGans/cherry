@@ -1,0 +1,380 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Product;
+use App\Services\Stars\ClassAccess;
+use App\Services\Stars\ExchangeService;
+use App\Services\Stars\StarsClock;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\StarsWheelFixture;
+use Tests\TestCase;
+
+final class StarsWheelTest extends TestCase
+{
+    private const ROOT = 'https://localhost/stars/';
+
+    private $class;
+
+    private $student;
+
+    private $token;
+
+    private $event;
+
+    private $exchange;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        config(['stars.enabled' => true, 'stars.students' => true, 'stars.outbound' => false, 'stars.bot' => '7g', 'stars.teacher' => 1, 'app.url' => 'https://localhost']);
+        $this->at('15:59:59');
+        if (getenv('STARS_TEST_MYSQL') === '1') {
+            StarsWheelFixture::mysql();
+            DB::beginTransaction();
+        } else {
+            $this->assertSame(':memory:', DB::connection()->getDatabaseName());
+            $this->artisan('migrate')->assertSuccessful();
+        }
+        $this->class = ClassAccess::current();
+        $this->class->rows('human_terms')->update(['published_at' => now('UTC')]);
+        [$this->student,$this->token] = StarsWheelFixture::student($this->class, 1);
+        $this->event = $this->class->rows('wheel_events')->value('id');
+        $this->exchange = $this->class->rows('exchanges')->value('id');
+        $this->admin('exchange', [
+            'name' => 'Test winter', 'opens_at' => '2026-12-21T10:00', 'closes_at' => '2026-12-21T16:00',
+            'wheel_starts_at' => '2026-12-21T16:00', 'ticket_price' => 30, 'version' => 1, 'status' => 'scheduled',
+        ])->assertOk()->assertJsonPath('version', 2);
+    }
+
+    protected function tearDown(): void
+    {
+        if (getenv('STARS_TEST_MYSQL') === '1' && $this->app) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
+
+    private function at(string $time): void
+    {
+        $this->travelTo(CarbonImmutable::parse("2026-12-21 $time", StarsClock::kyiv()));
+    }
+
+    private function admin(string $command, array $data = [], ?string $key = null)
+    {
+        $method = in_array($command, ['exchange', 'prizes']) ? 'PUT' : ($command === 'preview' ? 'GET' : 'POST');
+        $url = str_starts_with($command, '/') ? substr($command, 1) : "wheel/events/$this->event/$command";
+
+        return $this->withSession(['admin_logged_in' => true])->json($method, self::ROOT.'admin/'.$url, $data, ['Idempotency-Key' => $key ?? Str::uuid()->toString()]);
+    }
+
+    private function grant(int $amount): void
+    {
+        $this->admin('/ledger/grants', ['students' => [$this->student], 'amount' => $amount, 'note' => 'test', 'confirmed' => true])->assertOk();
+    }
+
+    private function mini(string $path)
+    {
+        return $this->getJson(self::ROOT.'mini/'.$path, ['Authorization' => 'Bearer '.$this->token]);
+    }
+
+    private function buy(int $quantity, string $key = 'buy', array $extra = [])
+    {
+        return $this->postJson(self::ROOT."mini/exchanges/$this->exchange/tickets",
+            $extra + ['version' => 2, 'ticket_price' => 30, 'quantity' => $quantity], ['Authorization' => 'Bearer '.$this->token, 'Idempotency-Key' => $key]);
+    }
+
+    private function start(int $count): void
+    {
+        $this->grant(30 * $count);
+        $this->buy($count)->assertOk()->assertJsonCount($count, 'tickets');
+        $this->at('16:00:00');
+        $this->admin('start')->assertOk();
+        $this->assertSame($count, $this->class->rows('tickets')->distinct()->count('draw_order'));
+    }
+
+    private function current(): array
+    {
+        return ['ticket_id' => $this->class->rows('tickets')->where('status', 'current')->sole()->id];
+    }
+
+    public function test_close_replay_limits_correction_and_next_event(): void
+    {
+        $this->grant(180);
+        $this->mini('tickets')->assertJsonPath('offer.available', 6);
+        $this->buy(7)->assertConflict();
+        $this->buy(1, 'price', ['ticket_price' => 1])->assertConflict();
+        $this->buy(1, 'version', ['version' => 1])->assertConflict();
+        $this->buy(1, 'owner', ['student_id' => $this->student])->assertNotFound();
+        $result = $this->buy(5)->assertOk()->assertJsonCount(5, 'tickets')->json();
+        $this->buy(4)->assertConflict();
+        $this->at('16:00:00');
+        $this->buy(5)->assertExactJson($result);
+        $this->buy(1, 'late')->assertConflict();
+        $this->assertSame(2, $this->class->rows('semesters')->count());
+        $this->assertSame(5, $this->class->rows('tickets')->count());
+        $this->assertSame(1, $this->class->rows('transactions')->where('kind', 'ticket')->count());
+        $this->mini('me')->assertJsonPath('balance', 30)->assertJsonPath('available', 0);
+        $id = $result['tickets'][0]['id'];
+        $this->admin("tickets/$id/void", ['reason' => 'mistake'])->assertOk();
+        $this->admin("tickets/$id/void", ['reason' => 'again'])->assertConflict();
+        $this->mini('me')->assertJsonPath('balance', 60)->assertJsonPath('available', 0);
+        $next = $this->class->rows('exchanges')->value('next_semester_id');
+        $this->assertEquals(0, $this->class->rows('transactions')->where('limit_semester_id', $next)->sum('limit_delta'));
+        $this->event = $this->admin('/wheel/events', ['semester_id' => $next, 'name' => 'Test 2'])->assertOk()->json('event_id');
+        $window = ['version' => 0, 'name' => 'Test 2', 'status' => 'scheduled', 'ticket_price' => 17, 'opens_at' => '2026-12-21T16:00', 'closes_at' => '2026-12-22T11:00'];
+        $this->admin('exchange', $window + ['wheel_starts_at' => '2026-12-22T10:59'])->assertUnprocessable();
+        $this->admin('exchange', $window)->assertOk();
+        $this->admin('exchange', $window)->assertConflict();
+        $this->grant(34);
+        $this->mini('tickets')->assertJsonPath('offer.available', 2)->assertJsonPath('offer.ticket_price', 17);
+        $this->exchange = $this->class->rows('exchanges')->where('event_id', $this->event)->value('id');
+        $this->buy(2, 'second', ['ticket_price' => 17, 'version' => 1])->assertOk();
+        $this->travelTo(CarbonImmutable::parse('2026-12-22 11:00', StarsClock::kyiv()));
+        $this->mini('tickets')->assertJsonPath('offer', null);
+        $this->admin('start')->assertOk();
+        $this->admin('finish', $this->admin('preview')->json() + ['confirmed' => 1])->assertJsonPath('total', 34);
+        $this->mini('me')->assertJsonPath('balance', 94)->assertJsonPath('available', 0);
+    }
+
+    public function test_recovery_projection_claim_and_grouped_refunds(): void
+    {
+        $this->admin('prizes', ['kind' => 'stars', 'stars_amount' => 50, 'quantity' => 1])->assertOk();
+        $this->start(3);
+        $ticket = $this->current();
+        $this->postJson(self::ROOT."admin/wheel/events/$this->event/spin", $ticket, ['Authorization' => 'Bearer '.$this->token])->assertForbidden();
+        $this->getJson(self::ROOT."wheel/$this->event/state", ['Authorization' => 'Bearer '.$this->token])->assertForbidden();
+        $old = $this->admin('preview')->json();
+        $spin = $this->admin('spin', $ticket, 'spin')->assertOk()->json();
+        $this->admin('spin', $ticket, 'spin')->assertExactJson($spin);
+        $this->admin('spin', $ticket)->assertExactJson($spin);
+        $this->assertSame(0, $this->class->rows('wheel_prizes')->value('remaining_qty'));
+        $this->assertSame(1, $this->class->rows('spins')->count());
+        $this->assertSame(50, $this->class->rows('students')->value('balance'));
+        foreach (['me', 'tickets', 'history'] as $path) {
+            $this->mini($path)->assertExactJson(['drawing' => true, 'message' => 'Триває розіграш']);
+        }
+        $url = self::ROOT."wheel/$this->event/";
+        $state = $this->getJson($url.'state')->assertOk()->assertJsonPath('current.alias', 'Alias 1')->assertJsonPath('next.alias', 'Alias 1')->json();
+        $this->getJson($url.'state')->assertExactJson($state);
+        $this->assertSame('50 ⭐', $state['result']['sectors'][$state['result']['target']]['name']);
+        $this->assertCount(77, $state['result']['sectors']);
+        $screen = $this->get($url.'screen')->assertOk()->assertSee('Alias 1')->getContent();
+        foreach (['Secret Name', 'Private 1', '9876501', 'student_id', 'ticket_id', 'full_name', 'balance', 'quantity', 'data-spin', 'data-claim', '<button', '<form', '/catch', 'Крутити', 'Забрати'] as $private) {
+            $this->assertStringNotContainsString($private, $screen.json_encode($state));
+        }
+        $claim = '/wheel/spins/'.$spin['spin_id'].'/claim';
+        $this->admin($claim)->assertConflict();
+        $this->admin('shown', $ticket)->assertOk();
+        $this->admin('shown', $ticket)->assertOk();
+        $this->admin($claim)->assertOk();
+        $this->admin($claim)->assertOk();
+        $this->assertSame(1, $this->class->rows('notices')->where('kind', 'wheel_claim')->count());
+        $this->admin('skip', $ticket)->assertConflict();
+        $this->admin('skip', $this->current())->assertOk();
+        $this->admin('skip', $this->current())->assertOk();
+        $this->admin('finish', $old + ['confirmed' => 1])->assertConflict();
+        $summary = $this->admin('preview')->assertJsonPath('count', 2)->assertJsonPath('total', 60)->json();
+        $this->admin('finish', $summary + ['confirmed' => 1])->assertOk();
+        $posts = $this->class->rows('transactions')->count();
+        $this->admin('finish', $summary + ['confirmed' => 1])->assertJsonPath('total', 60);
+        $this->assertSame($posts, $this->class->rows('transactions')->count());
+        $student = $this->class->rows('students')->sole();
+        $this->assertSame(110, $student->balance);
+        $this->assertSame(140, $student->total_earned_stars);
+        $next = $this->class->rows('exchanges')->value('next_semester_id');
+        $this->assertEquals(110, $this->class->rows('transactions')->where('limit_semester_id', $next)->sum('limit_delta'));
+        $this->assertSame(1, $this->class->rows('notices')->where('kind', 'ticket_return')->count());
+        $this->mini('me')->assertJsonPath('available', 0);
+        $this->mini('tickets')->assertJsonFragment(['prize' => '50 ⭐', 'claimed' => true])->assertJsonFragment(['status' => 'refunded']);
+    }
+
+    public function test_inventory_eligibility_and_empty_pool(): void
+    {
+        $items = $this->class->rows('items')->where('channel', 'wheel')->whereNull('base_price')->pluck('id')->all();
+        $this->assertCount(3, $items);
+        $this->admin('prizes', ['kind' => 'chest', 'quantity' => 5])->assertUnprocessable();
+        $this->admin('prizes', ['kind' => 'chest', 'quantity' => 5, 'items' => $items])->assertOk();
+        $this->grant(120);
+        $this->buy(4)->assertOk();
+        $first = $this->student;
+        [$this->student,$this->token] = StarsWheelFixture::student($this->class, 2);
+        $this->grant(30);
+        $this->buy(1)->assertOk();
+        $this->at('16:00:00');
+        $this->mini('tickets')->assertJsonCount(1, 'tickets');
+        // Force a deterministic draw order after testing the real shuffle in other cases.
+        $this->class->rows('tickets')->update(['draw_order' => DB::raw('ticket_no+100')]);
+        $this->admin('start')->assertOk();
+        for ($i = 0; $i < 3; $i++) {
+            $ticket = $this->current();
+            $this->admin('spin', $ticket)->assertOk();
+            $this->admin('shown', $ticket)->assertOk();
+        }
+        $this->assertSame(3, $this->class->rows('inventory')->where('student_id', $first)->distinct()->count('item_id'));
+        $this->admin('prizes', ['kind' => 'chest', 'quantity' => 2, 'expected' => 2, 'items' => [$items[0]], 'reason' => 'test'])->assertConflict();
+        $fourth = $this->current();
+        $this->admin('spin', $fourth)->assertConflict()->assertJsonPath('code', 'wheel_empty');
+        $this->assertSame($fourth, $this->current());
+        $this->assertSame(2, $this->class->rows('wheel_prizes')->value('remaining_qty'));
+        $this->admin('skip', $fourth)->assertOk();
+        $this->admin('spin', $this->current())->assertOk();
+        $this->assertSame(4, $this->class->rows('inventory')->count());
+        $this->assertSame(3, $this->class->rows('inventory')->distinct()->count('item_id'));
+        $this->assertSame(1, $this->class->rows('wheel_prizes')->value('remaining_qty'));
+        foreach (['discounts', 'order_lines'] as $table) {
+            try {
+                DB::transaction(function () use ($table, $items, $first) {
+                    $this->class->rows($table)->insert($this->class->fields() + ['item_id' => $items[0]] + ($table === 'discounts'
+                        ? ['action_id' => $this->class->rows('actions')->value('id'), 'mode' => 'manual', 'percent_off' => 10, 'starts_at' => now(), 'ends_at' => now()->addDay(), 'status' => 'scheduled']
+                        : ['transaction_id' => $this->class->rows('transactions')->where('student_id', $first)->value('id'), 'student_id' => $first, 'base_price' => 10, 'paid_price' => 10, 'percent_off' => 0]));
+                });
+                $this->fail('Wheel items must not be sold or discounted.');
+            } catch (\Illuminate\Database\QueryException $e) {
+                $this->assertSame('23000', (string) $e->getCode());
+            }
+        }
+    }
+
+    public function test_physical_stock_rollback_then_late_handover_and_legacy_catches(): void
+    {
+        $source = new Product(['name' => 'Gift', 'quantity' => 5, 'value' => 1]);
+        $source->id = 31;
+        $source->save();
+        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 1, 'product_id' => $source->id])->assertOk();
+        $native = $this->class->rows('wheel_prizes')->sole();
+        $this->assertNull($native->remaining_qty);
+        $product = DB::table('products')->where('id', $native->native_prize_key);
+        $this->assertSame('fort/images/products/31.png', $product->value('image_path'));
+        $this->assertNull(Product::find($native->native_prize_key));
+        $this->get('/products')->assertOk()->assertSee('bulk-update-products')->assertSee('Gift');
+        $this->get('/products/'.$native->native_prize_key.'/edit')->assertNotFound();
+        $this->patch('/products/bulk-update', ['products' => [['id' => $native->native_prize_key, 'quantity' => 50, 'value' => 1]]]);
+        $this->post('/fortune/catch', ['id_product' => $native->native_prize_key]);
+        $this->postJson('/fortune-2/catch', ['product_ids' => [$native->native_prize_key]])->assertUnprocessable();
+        $this->assertSame(1, $product->value('quantity'));
+        $this->start(2);
+        $ticket = $this->current();
+        $fail = true;
+        DB::listen(function ($q) use (&$fail) {
+            if ($fail && str_starts_with($q->sql, 'insert into') && str_contains($q->sql, 'stars_spins')) {
+                $fail = false;
+                throw new \RuntimeException('Test interruption after reservation');
+            }
+        });
+        $this->admin('spin', $ticket, 'retry')->assertStatus(500);
+        $this->assertFalse($fail);
+        $this->assertSame(1, $product->value('quantity'));
+        $this->assertSame(0, $this->class->rows('spins')->count());
+        $this->assertSame($ticket, $this->current());
+        $spin = $this->admin('spin', $ticket, 'retry')->assertOk()->json('spin_id');
+        $this->assertSame(0, $product->value('quantity'));
+        $summary = $this->admin('preview')->assertJsonPath('count', 1)->assertJsonCount(1, 'pending')->json();
+        $this->admin('finish', $summary + ['confirmed' => 1])->assertOk();
+        $this->admin('shown', $ticket)->assertOk();
+        $this->mini('tickets')->assertJsonFragment(['prize' => 'Gift', 'claimed' => false]);
+        $this->admin("/wheel/spins/$spin/claim")->assertOk();
+        $this->assertSame(0, $product->value('quantity'));
+        $this->assertSame(5, $source->refresh()->quantity);
+        $this->get('/fortune')->assertOk();
+        $this->get('/fortune-2')->assertOk();
+        $this->post('/fortune/catch', ['id_product' => $source->id])->assertRedirect();
+        $this->post('/fortune-2/catch', ['product_ids' => [$source->id]])->assertRedirect();
+        $this->assertSame(3, $source->refresh()->quantity);
+    }
+
+    public function test_views_schedule_and_reminders(): void
+    {
+        foreach (['16:00' => '21 13:00', '13:00' => '21 10:00', '11:00' => '20 21:55', '01:00' => '20 21:55', '00:30' => '20 21:30'] as $close => $expected) {
+            $this->assertSame($expected, ExchangeService::reminder(CarbonImmutable::parse("2026-12-21 $close", StarsClock::kyiv()))->setTimezone(StarsClock::kyiv())->format('d H:i'));
+        }
+        $this->getJson(self::ROOT.'admin/wheel/reminder?closes_at=2026-12-21T11%3A00')->assertJsonPath('local', '2026-12-20T21:55');
+        foreach (['wheel', 'settings'] as $path) {
+            $this->get(self::ROOT.'admin/'.$path)->assertOk()->assertSee('Обмін зірками')->assertSee('Test winter')->assertSee('2026-12-21 13:00');
+        }
+        $this->start(2);
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Пропустити')->assertSee('Завершити подію');
+        $this->get(self::ROOT."wheel/$this->event/screen")->assertOk()->assertSee('Далі')->assertDontSee('<button', false);
+        $this->get(self::ROOT.'app')->assertOk()->assertSee('Мої квитки');
+    }
+
+    public function test_batch_payment_digital_spin_and_finish_all_roll_back_on_failure(): void
+    {
+        $this->grant(120);
+        $fail = '';
+        $remaining = 0;
+        DB::listen(function ($q) use (&$fail, &$remaining) {
+            if ($fail && str_starts_with($q->sql, 'insert into') && str_contains($q->sql, $fail) && --$remaining === 0) {
+                $fail = '';
+                throw new \RuntimeException('Simulated interruption');
+            }
+        });
+        $remaining = 2;
+        $fail = 'stars_tickets';
+        $this->buy(4)->assertStatus(500);
+        $this->assertSame(120, $this->class->rows('students')->sole()->balance);
+        $this->assertSame(0, $this->class->rows('tickets')->count());
+        $this->assertSame(0, $this->class->rows('transactions')->where('kind', 'ticket')->count());
+        $this->buy(4)->assertOk()->assertJsonCount(4, 'tickets');
+        $this->admin('prizes', ['kind' => 'stars', 'stars_amount' => 100, 'quantity' => 1])->assertOk();
+        $this->at('16:00:00');
+        $this->admin('start')->assertOk();
+        $ticket = $this->current();
+        $remaining = 1;
+        $fail = 'stars_spins';
+        $this->admin('spin', $ticket, 'digital')->assertStatus(500);
+        $this->assertSame(1, $this->class->rows('wheel_prizes')->value('remaining_qty'));
+        $this->assertSame(0, $this->class->rows('students')->sole()->balance);
+        $this->assertSame(120, $this->class->rows('students')->sole()->total_earned_stars);
+        $this->assertSame($ticket, $this->current());
+        $this->admin('spin', $ticket, 'digital')->assertOk();
+        $this->admin('shown', $ticket)->assertOk();
+        $restock = ['kind' => 'stars', 'stars_amount' => 100, 'quantity' => 3, 'expected' => 0];
+        $this->admin('prizes', $restock)->assertUnprocessable();
+        $this->admin('prizes', $restock + ['reason' => 'Replenish'])->assertOk()->assertJsonPath('before', 0)->assertJsonPath('after', 3);
+        $this->admin('prizes', $restock + ['reason' => 'Stale'])->assertConflict();
+        $this->assertSame(1, $this->class->rows('wheel_prizes')->value('initial_qty'));
+        $this->assertSame(3, $this->class->rows('wheel_prizes')->value('remaining_qty'));
+        $preview = $this->admin('preview')->assertJsonPath('total', 90)->json() + ['confirmed' => 1];
+        $remaining = 2;
+        $fail = 'stars_transactions';
+        $this->admin('finish', $preview, 'stop')->assertStatus(500);
+        $this->assertSame(100, $this->class->rows('students')->sole()->balance);
+        $this->assertSame(0, $this->class->rows('tickets')->whereNotNull('refund_id')->count());
+        $this->assertSame('live', $this->class->rows('wheel_events')->value('status'));
+        $this->admin('finish', $preview, 'stop')->assertOk();
+        $this->assertSame(190, $this->class->rows('students')->sole()->balance);
+        $this->assertSame(220, $this->class->rows('students')->sole()->total_earned_stars);
+        $this->assertSame(3, $this->class->rows('transactions')->where('kind', 'ticket_return')->whereNotNull('origin_id')->count());
+        $this->assertSame(1, $this->class->rows('notices')->where('kind', 'ticket_return')->count());
+    }
+
+    public function test_separate_event_settings_edit_one_window_and_reject_stale_forms(): void
+    {
+        $this->at('09:00:00');
+        $data = ['version' => 2, 'name' => 'Winter settings', 'ticket_price' => 41, 'status' => 'scheduled',
+            'opens_at' => '2026-12-21T12:00', 'closes_at' => '2026-12-21T14:00', 'wheel_starts_at' => '2026-12-21T17:00'];
+        $this->admin('exchange', $data, 'edit')->assertOk()->assertJsonPath('version', 3)
+            ->assertJsonPath('warning', 'Нагадування раніше відкриття. Його буде пропущено.');
+        $this->admin('exchange', $data, 'edit')->assertOk()->assertJsonPath('version', 3);
+        $this->admin('exchange', $data)->assertConflict();
+        $this->assertSame(1, $this->class->rows('exchanges')->count());
+        $this->assertSame(3, $this->class->rows('items')->count());
+        foreach (['wheel', 'settings'] as $path) {
+            $this->get(self::ROOT.'admin/'.$path)->assertOk()->assertSee('Winter settings')
+                ->assertSee('2026-12-21T17:00')->assertSee('2026-12-21T14:00')->assertSee('2026-12-21 11:00');
+        }
+        $this->at('12:00:00');
+        $this->admin('exchange', ['version' => 3] + $data)->assertConflict();
+        $this->at('14:00:00');
+        $this->mini('history')->assertOk();
+        $this->assertSame(2, $this->class->rows('semesters')->count());
+        $this->admin('start')->assertConflict();
+        $this->at('17:00:00');
+        $this->admin('start')->assertOk();
+    }
+}

@@ -3,7 +3,7 @@
 @section('content')
 <div class="space-y-5">
     <nav class="flex flex-wrap gap-2">
-        @foreach(['admin'=>'Огляд','students'=>'Учні','learning'=>'Навчання','ledger'=>'Зірки'] as $key => $label)
+        @foreach(['admin'=>'Огляд','students'=>'Учні','learning'=>'Навчання','ledger'=>'Зірки','wheel'=>'Колесо','settings'=>'Налаштування'] as $key => $label)
             <a class="btn {{ request()->routeIs('stars.'.$key) ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('stars.'.$key) }}">{{ $label }}</a>
         @endforeach
     </nav>
@@ -13,6 +13,13 @@
         <section class="panel space-y-3">
             <h1 class="text-xl font-bold">{{ $class->name }} · {{ $term->term_no }} семестр HUMAN {{ $term->year_start }}/{{ $term->year_start+1 }}</h1>
             <p>Активні учні · {{ $students->count() }}. З Telegram · {{ $students->whereNotNull('activated_at')->count() }}.</p>
+            @if($wheel)
+                <a class="text-primary" href="{{ route('stars.wheel',['event'=>$wheel->id]) }}">{{ $wheel->name }} · куплено квитків {{ $wheel->sold }}</a>
+                @if($wheel->exchange)
+                    <p>Закриття обміну · {{ \Carbon\Carbon::parse($wheel->exchange->closes_at,'UTC')->tz(\App\Services\Stars\StarsClock::kyiv())->format('d.m.Y H:i') }} за Києвом
+                        · {{ ['draft'=>'Чернетка','scheduled'=>'Заплановано','closed'=>'Закрито'][$wheel->exchange->status] }}</p>
+                @endif
+            @endif
             <p>{{ $term->published_at ? 'Розрахунок опубліковано' : 'Нарахування за семестр ще не опубліковано' }}</p>
             <a class="text-primary" href="{{ route('stars.ledger') }}">Рішення вчителя · {{ $pending->count() }}</a>
             <p>Кабінет учня {{ config('stars.students') ? 'відкритий' : 'закритий' }}. Відправлення {{ config('stars.outbound') ? 'увімкнено' : 'вимкнено' }}.</p>
@@ -65,10 +72,7 @@
                     @endforeach
                 </details>
             @endif
-            <div class="flex flex-wrap gap-3">
-                <form action="{{ route('stars.token') }}" method="post">@csrf<button class="btn btn-outline-primary">Видати новий токен</button></form>
-                <form action="{{ route('stars.token') }}" method="post">@csrf @method('DELETE')<button class="btn btn-outline-danger">Відкликати токен</button></form>
-            </div>
+            @include('stars.admin.token-controls')
             <form method="post" action="{{ route('stars.file') }}" enctype="multipart/form-data" class="flex flex-wrap gap-3">
                 @csrf
                 <input type="file" name="file" aria-label="Знімок HUMAN" accept=".json" required>

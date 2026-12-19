@@ -8,12 +8,13 @@ use Illuminate\Support\Collection;
 final class FortuneReel
 {
     public const VISIBLE_SLOTS = 7;
+
     public const TARGET_START_INDEX = 34;
 
     public function pickUniquePrizes(Collection $products, int $count): Collection
     {
         return $products
-            ->map(function (Product $product) {
+            ->map(function (object $product) {
                 $random = random_int(1, PHP_INT_MAX) / PHP_INT_MAX;
 
                 return [
@@ -27,28 +28,28 @@ final class FortuneReel
             ->values();
     }
 
-    public function buildReelItems(Collection $products, Collection $prizes, int $selectedCount): Collection
+    public function buildReelItems(Collection $products, Collection $prizes): Collection
     {
         $items = collect();
         $beforeCount = self::TARGET_START_INDEX;
         $afterCount = 42;
 
         for ($i = 0; $i < $beforeCount; $i++) {
-            $items->push($this->presentProduct($this->randomProduct($products)));
+            $items->push($this->randomProduct($products));
         }
 
         foreach ($prizes as $product) {
-            $items->push($this->presentProduct($product));
+            $items->push($product);
         }
 
         for ($i = 0; $i < $afterCount; $i++) {
-            $items->push($this->presentProduct($this->randomProduct($products)));
+            $items->push($this->randomProduct($products));
         }
 
         return $items->values();
     }
 
-    public function randomProduct(Collection $products): Product
+    private function randomProduct(Collection $products): object
     {
         return $products->values()->get(random_int(0, $products->count() - 1));
     }

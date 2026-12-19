@@ -23,6 +23,7 @@ final class ExchangeService
     public function create(Request $request): array
     {
         $data = $request->validate(['semester_id' => 'required|integer|min:1', 'name' => 'required|string|max:120']);
+
         return Actions::run($request, 'wheel.create', $data, function ($class) use ($data) {
             $period = SemesterService::current($class, true);
             abort_unless($period->id === (int) $data['semester_id'] && ! $class->rows('wheel_events')->where('semester_id', $period->id)->exists(), 409);
@@ -41,6 +42,7 @@ final class ExchangeService
             'name' => 'required|string|max:120',
         ]);
         $data['event_id'] = $event;
+
         return Actions::run($request, 'wheel.exchange', $data, function (SchoolClass $class) use ($event, $data) {
             $period = SemesterService::current($class, true);
             $row = $class->rows('wheel_events')->lockForUpdate()->find($event) ?? abort(404);
@@ -73,7 +75,7 @@ final class ExchangeService
                 foreach (['avatar' => 'Аватар', 'frame' => 'Рамка', 'background' => 'Фон'] as $slot => $name) {
                     $class->rows('items')->insert($class->fields() + [
                         'collection_id' => $series, 'channel' => 'wheel', 'slot' => $slot, 'sku' => "wheel/$event/$slot",
-                        'name' => $name.' · '.($close->month === 12 ? 'Новорічна серія' : mb_substr($data['name'], 0, 100)),
+                        'name' => $name.' · '.($close->setTimezone(StarsClock::kyiv())->month === 12 ? 'Новорічна серія' : mb_substr($data['name'], 0, 100)),
                     ]);
                 }
             }

@@ -27,8 +27,17 @@ final class StarsController
         $preview = $run ? $revisions->where('run_id', $run->id)->get() : [];
         $ledger = $class->rows('transactions')->latest('id')->paginate(50);
         $roster = HumanSnapshot::roster($class, $term->id);
+        $wheel = null;
+        if ($request->routeIs('stars.admin')) {
+            \App\Services\Stars\SemesterService::ensureCurrent();
+            $wheel = $class->rows('wheel_events')->where('status', '<>', 'finished')->oldest('id')->first();
+            if ($wheel) {
+                $wheel->exchange = $class->rows('exchanges')->where('event_id', $wheel->id)->first();
+                $wheel->sold = $class->rows('tickets')->where('event_id', $wheel->id)->where('status', '<>', 'voided')->count();
+            }
+        }
 
-        return view('stars.admin.index', compact('class', 'students', 'term', 'courses', 'pending', 'preview', 'run', 'recent', 'summary', 'ledger', 'roster'));
+        return view('stars.admin.index', compact('class', 'students', 'term', 'courses', 'pending', 'preview', 'run', 'recent', 'summary', 'ledger', 'roster', 'wheel'));
     }
 
     private function done(Request $request, array $result, string $route)
