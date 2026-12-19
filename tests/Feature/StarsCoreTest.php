@@ -694,6 +694,36 @@ class StarsCoreTest extends TestCase
         return http_build_query($fields);
     }
 
+    public function test_start_shows_welcome_before_pin_and_skips_pin_after_activation(): void
+    {
+        $this->prepare();
+        config(['stars.outbound' => true]);
+        $this->webhook(1, 101, '/start')->assertOk();
+        $this->webhook(1, 101, '/start')->assertOk();
+        Http::assertSentCount(2);
+        $photo = Http::recorded()[0][0];
+        $this->assertStringEndsWith('/sendPhoto', $photo->url());
+        $this->assertTrue($photo->hasFile('photo', file_get_contents(resource_path('stars_bot_welcome.png')), 'stars_bot_welcome.png'));
+        $fields = array_column($photo->data(), 'contents', 'name');
+        $this->assertSame('101', (string) $fields['chat_id']);
+        $this->assertSame('HTML', $fields['parse_mode']);
+        $this->assertStringContainsString('Світлячки', $fields['caption']);
+        $this->assertStringNotContainsString('PIN', $fields['caption']);
+        $this->assertLessThan(1024, mb_strlen($fields['caption']));
+        $prompt = Http::recorded()[1][0];
+        $this->assertStringEndsWith('/sendMessage', $prompt->url());
+        $this->assertStringContainsString('PIN-код активації', $prompt['text']);
+        $this->assertNull($this->class->activeStudents()->value('telegram_id'));
+
+        $this->webhook(2, 101, $this->codes[1])->assertOk();
+        $this->webhook(3, 101, '/start')->assertOk();
+        $restart = Http::recorded()->take(-3)->values();
+        $this->assertStringEndsWith('/setChatMenuButton', $restart[0][0]->url());
+        $this->assertStringEndsWith('/sendPhoto', $restart[1][0]->url());
+        $this->assertStringContainsString('Мій баланс', $restart[2][0]['text']);
+        $this->assertSame(1, Http::recorded(fn ($r) => str_ends_with($r->url(), '/sendMessage') && str_contains($r['text'], 'PIN'))->count());
+    }
+
     public function test_private_activation_and_owner_access(): void
     {
         $ctx = $this->prepare(2);

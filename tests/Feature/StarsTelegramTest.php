@@ -71,6 +71,17 @@ final class StarsTelegramTest extends TestCase
         ]);
     }
 
+    public function test_rejected_welcome_photo_falls_back_to_text_then_pin(): void
+    {
+        config(['stars.outbound' => true]);
+        Http::fakeSequence()->push(['ok' => false, 'error_code' => 400], 400)
+            ->push(['ok' => true])->push(['ok' => true]);
+        app(\App\Services\Stars\TelegramClient::class)->reply(101, [null, null, 'start']);
+        Http::assertSentCount(3);
+        $this->assertStringContainsString('Ласкаво просимо', Http::recorded()[1][0]['text']);
+        $this->assertStringContainsString('PIN-код', Http::recorded()[2][0]['text']);
+    }
+
     public function test_timeout_is_sanitized_and_delivery_is_unknown(): void
     {
         Http::fake(fn ($r) => throw new ConnectionException($r->url()));

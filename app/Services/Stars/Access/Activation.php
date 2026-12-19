@@ -26,7 +26,11 @@ final class Activation
             }
             $student = $class->activeStudents()->where('telegram_id', $telegram)->first();
             if ($student) {
-                return [$class, $student, $text === 'Мій баланс' ? 'balance' : 'menu'];
+                return [$class, $student, match ($text) {
+                    '/start' => 'start',
+                    'Мій баланс' => 'balance',
+                    default => 'menu',
+                }];
             }
             if ($text === '/start') {
                 return [$class, null, 'start'];

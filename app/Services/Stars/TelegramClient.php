@@ -7,6 +7,29 @@ use Throwable;
 
 final class TelegramClient
 {
+    private const WELCOME = <<<'HTML'
+        ⭐ <b>Ласкаво просимо до Stars!</b>
+
+        Збирай зірки за навчання й особистий прогрес. Тут ти дізнаєшся про нові нарахування, а в кабінеті побачиш свій баланс і за що тобі дали зірки.
+
+        <b>Що на тебе чекає в кабінеті?</b>
+
+        🎨 <b>Магазин</b> — обирай аватари, рамки й фони за зірки та створюй свій образ.
+
+        ✨ <b>Світлячки</b> — запам’ятовуй спалахи, повторюй їх у тому ж порядку й встановлюй власні рекорди.
+
+        🎡 <b>Колесо фортуни</b> — обмінюй зірки на квитки та бери участь у розіграші призів.
+        HTML;
+
+    private function welcome(int $chat, array $keyboard = []): void
+    {
+        $body = ['chat_id' => $chat, 'parse_mode' => 'HTML'] + $keyboard;
+        $result = $this->send('sendPhoto', $body + ['caption' => self::WELCOME]);
+        if ($result['status'] !== 'sent') {
+            $this->send('sendMessage', $body + ['text' => self::WELCOME]);
+        }
+    }
+
     public function reply(int $chat, array $result): void
     {
         if (! config('stars.outbound')) {
@@ -15,14 +38,25 @@ final class TelegramClient
         [$class, $student, $mode] = $result;
         $body = ['chat_id' => $chat];
         if (! $student) {
-            $body['text'] = $mode === 'start' ? 'Введи код активації.' : 'Код недійсний. Перевір його або звернися до вчителя.';
+            if ($mode === 'start') {
+                $this->welcome($chat);
+                $body['parse_mode'] = 'HTML';
+                $body['text'] = "🔑 <b>Відкрий свій кабінет</b>\n\nНадішли в цей чат особистий PIN-код активації від учителя.\n\nЩе не маєш коду? Звернися до вчителя.";
+            } else {
+                $body['text'] = 'Код недійсний. Перевір його або звернися до вчителя.';
+            }
         } else {
             $app = ['text' => 'Мій кабінет', 'web_app' => ['url' => rtrim(config('app.url'), '/').route('stars.app', [], false)]];
-            if ($mode === 'menu') {
+            if ($mode === 'menu' || $mode === 'start') {
                 $this->send('setChatMenuButton', $body + ['menu_button' => ['type' => 'web_app'] + $app]);
-                $this->send('sendMessage', $body + ['text' => 'Вітаємо у Stars!', 'reply_markup' => [
+                $keyboard = ['reply_markup' => [
                     'keyboard' => [['Мій баланс', 'Мій кабінет']], 'resize_keyboard' => true, 'is_persistent' => true,
-                ]]);
+                ]];
+                if ($mode === 'start') {
+                    $this->welcome($chat, $keyboard);
+                } else {
+                    $this->send('sendMessage', $body + $keyboard + ['text' => '🌟 Твій кабінет готовий! Натисни «Мій кабінет», щоб зазирнути всередину.']);
+                }
             }
             SemesterService::ensureCurrent();
             $body['text'] = \Illuminate\Support\Facades\DB::transaction(function () use ($class, $student) {
@@ -54,10 +88,22 @@ final class TelegramClient
             return ['status' => 'failed', 'error_code' => 'test_recipient_blocked'];
         }
         $token = config('stars.token');
-        abort_unless($token && in_array($method, ['sendMessage', 'setChatMenuButton'], true), 503);
+        abort_unless($token && in_array($method, ['sendMessage', 'sendPhoto', 'setChatMenuButton'], true), 503);
         try {
-            $response = Http::asJson()->connectTimeout(3)->timeout(8)->withoutRedirecting()
-                ->post("https://api.telegram.org/bot{$token}/{$method}", $body);
+            $request = Http::connectTimeout(3)->timeout(8)->withoutRedirecting();
+            if ($method === 'sendPhoto') {
+                $path = resource_path('stars_bot_welcome.png');
+                if (! is_file($path)) {
+                    return ['status' => 'failed', 'error_code' => 'missing_welcome_photo'];
+                }
+                if (isset($body['reply_markup'])) {
+                    $body['reply_markup'] = json_encode($body['reply_markup'], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
+                }
+                $request->attach('photo', file_get_contents($path), basename($path), ['Content-Type' => 'image/png']);
+            } else {
+                $request->asJson();
+            }
+            $response = $request->post("https://api.telegram.org/bot{$token}/{$method}", $body);
             if ($response->successful() && $response->json('ok') === true) {
                 return ['status' => 'sent', 'telegram_message_id' => $response->json('result.message_id')];
             }
