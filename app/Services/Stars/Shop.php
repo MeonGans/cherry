@@ -3,6 +3,8 @@
 namespace App\Services\Stars;
 
 use App\Models\Stars\SchoolClass;
+use App\Services\Stars\Design\Artwork;
+use App\Services\Stars\Design\Bindings;
 use Illuminate\Http\Request;
 
 final class Shop
@@ -19,10 +21,13 @@ final class Shop
         $now = StarsClock::now()->format('Y-m-d H:i:s.u');
         $sale = $class->rows('discounts')->where('status', 'scheduled')->where('starts_at', '<=', $now)->where('ends_at', '>', $now)->first();
         $items = [];
-        foreach ($class->rows('items')->orderBy('id')->get() as $item) {
+        $sellingItems = [];
+        foreach ($class->rows('items')->whereIn('slot', array_keys(Catalog::PRICES))->orderBy('id')->get() as $item) {
             $set = $sets[$item->collection_id];
             $mine = in_array($item->id, $owned, true);
-            $selling = $item->channel === 'shop' && $item->is_active && (! $set->starts_at || $set->starts_at <= $now) && (! $set->ends_at || $now < $set->ends_at);
+            $asset = Artwork::url($item->asset_path);
+            $selling = $item->channel === 'shop' && $item->is_active && $asset && $set->is_active
+                && (! $set->starts_at || $set->starts_at <= $now) && (! $set->ends_at || $now < $set->ends_at);
             if (! $mine && ! $selling) {
                 continue;
             }
@@ -30,12 +35,26 @@ final class Shop
             $percent = $offer->percent_off ?? 0;
             $line = ['item_id' => $item->id, 'base_price' => $item->base_price, 'discount_id' => $offer?->id, 'percent_off' => $percent,
                 'paid_price' => intdiv((int) $item->base_price * (100 - $percent), 100)];
-            $items[] = $line + ['name' => $item->name, 'slot' => $item->slot, 'asset' => '/'.$item->asset_path, 'owned' => $mine, 'selling' => $selling,
+            if ($selling) {
+                $item->paid_price = $line['paid_price'];
+                $sellingItems[$set->id][$item->id] = $item;
+            }
+            $items[] = $line + ['name' => $item->name, 'slot' => $item->slot, 'asset' => $asset, 'owned' => $mine, 'selling' => $selling,
+                'sku' => $item->sku, 'collection_id' => $set->id, 'effect_key' => Artwork::effect($item->effect_key),
                 'source' => $item->channel, 'collection' => $set->name, 'until' => $offer ? $offer->ends_at.'Z' : null,
                 'quote' => bin2hex(Actions::hash([$line, $item->price_version, $offer?->ends_at]))];
         }
 
-        return ['slots' => Profile::slots($profile), 'version' => $profile->id, 'items' => $items, 'balance' => $student->balance];
+        $collections = [];
+        foreach ($sellingItems as $id => $goods) {
+            $set = $sets[$id];
+            $collections[] = ['id' => $id, 'code' => $set->code, 'name' => $set->name,
+                'count' => count($goods), 'min' => min(array_column($goods, 'paid_price')),
+                'cover' => Bindings::covers($set, collect($goods))];
+        }
+
+        return ['slots' => Profile::slots($profile), 'version' => $profile->id, 'items' => $items,
+            'collections' => $collections, 'balance' => $student->balance];
     }
 
     public function buy(Request $request): array

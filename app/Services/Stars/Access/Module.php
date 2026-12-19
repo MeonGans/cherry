@@ -24,7 +24,9 @@ final class Module
         $mini = $request->is('stars/app', 'stars/mini/*', 'stars-test/app', 'stars-test/mini/*');
         if ($mini) {
             abort_unless(config('stars.students'), 404);
-            \App\Services\Stars\GameWeek::ensure();
+            if (! $request->routeIs('stars.mini.classmates', 'stars.mini.preview')) {
+                \App\Services\Stars\GameWeek::ensure();
+            }
         }
         $response = $mini && StarsClock::resume() ? null : $next($request);
         if ($mini && (! $response || StarsClock::resume())) {

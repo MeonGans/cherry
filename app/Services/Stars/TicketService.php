@@ -3,6 +3,7 @@
 namespace App\Services\Stars;
 
 use App\Models\Stars\SchoolClass;
+use App\Services\Stars\Design\Artwork;
 use Illuminate\Http\Request;
 
 final class TicketService
@@ -63,25 +64,49 @@ final class TicketService
         $window = $period->window;
         $offer = null;
         if ($window && $window->status === 'scheduled') {
-            $offer = ['id' => $window->id, 'event' => $class->rows('wheel_events')->find($window->event_id)->name,
+            $event = $class->rows('wheel_events')->find($window->event_id);
+            $offer = ['id' => $window->id, 'event_id' => $event->id, 'event' => $event->name,
+                'event_at' => ($event->wheel_starts_at ?? $window->closes_at).'Z',
                 'version' => $window->version, 'ticket_price' => $window->ticket_price, 'closes_at' => $window->closes_at.'Z',
                 'opens_at' => $window->opens_at.'Z', 'open' => $period->open,
                 'count' => $class->rows('tickets')->where('student_id', $student->id)->where('event_id', $window->event_id)->where('status', 'issued')->count(),
                 'available' => intdiv(SemesterService::balance($class, $student, $period)['available'], $window->ticket_price)];
         }
-        $events = $class->rows('wheel_events')->pluck('name', 'id');
+        // The semester switches at close. Keep the previous event visible until the teacher finishes it.
+        $events = $class->rows('wheel_events')->get()->keyBy('id');
+        $pending = null;
+        $closed = $class->rows('exchanges')->where('status', 'closed')
+            ->whereIn('event_id', $events->whereIn('status', ['planned', 'live'])->keys())->latest('closes_at')->first();
+        if ($closed) {
+            $event = $events[$closed->event_id];
+            $pending = ['event' => $event->name, 'event_id' => $event->id, 'open' => false, 'closed' => true,
+                'event_at' => ($event->wheel_starts_at ?? $closed->closes_at).'Z', 'closes_at' => $closed->closes_at.'Z',
+                'count' => $class->rows('tickets')->where(['student_id' => $student->id, 'event_id' => $event->id])
+                    ->whereNotIn('status', ['refunded', 'voided'])->count()];
+        }
         $spins = $class->rows('spins')->where('student_id', $student->id)->whereNotNull('shown_at')->get()->keyBy('ticket_id');
+        $rows = $class->rows('tickets')->where('student_id', $student->id)->latest('id')->get();
+        $refunds = $class->rows('transactions')->where('student_id', $student->id)
+            ->whereIn('id', $rows->pluck('refund_id')->filter())->pluck('delta', 'id');
+        $art = $class->rows('items')->whereIn('id', $spins->pluck('item_id')->filter())->pluck('asset_path', 'id');
+        $products = $class->rows('wheel_prizes')->whereIn('id', $spins->pluck('prize_id'))
+            ->where('kind', 'physical')->pluck('native_prize_key', 'id');
+        $images = $class->rows('products')->whereIn('id', $products->values())->pluck('image_path', 'id');
         $tickets = [];
-        foreach ($class->rows('tickets')->where('student_id', $student->id)->latest('id')->get() as $ticket) {
+        foreach ($rows as $ticket) {
             $spin = $spins->get($ticket->id);
-            $tickets[] = ['event' => $events[$ticket->event_id], 'event_id' => $ticket->event_id, 'number' => $ticket->ticket_no,
+            $result = $spin ? json_decode($spin->result_json, true) : [];
+            $image = $spin?->item_id ? $art->get($spin->item_id) : $images->get($products->get($spin?->prize_id));
+            $tickets[] = ['event' => $events[$ticket->event_id]->name, 'event_id' => $ticket->event_id, 'number' => $ticket->ticket_no,
+                'kind' => $result['kind'] ?? null, 'asset' => Artwork::url($image), 'refund' => $refunds->get($ticket->refund_id),
+                'purchase_id' => $ticket->transaction_id, 'refund_id' => $ticket->refund_id, 'reward_id' => $spin?->transaction_id,
                 'status' => in_array($ticket->status, ['current', 'next']) ? 'issued' : $ticket->status,
                 'price' => $ticket->paid_price, 'date' => $ticket->purchased_at.'Z',
-                'spin_id' => $spin?->id, 'prize' => $spin ? json_decode($spin->result_json, true)['label'] : null,
+                'spin_id' => $spin?->id, 'prize' => $result['label'] ?? null,
                 'claimed' => (bool) $spin?->claimed_at];
         }
 
-        return compact('offer', 'tickets');
+        return compact('offer', 'tickets', 'pending');
     }
 
     public function cancel(Request $request, int $event, int $ticket): array

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Stars\Mini;
 use App\Services\Stars\Access\MiniSession;
 use App\Services\Stars\Actions;
 use App\Services\Stars\ClassAccess;
+use App\Services\Stars\Design\Appearance;
+use App\Services\Stars\Design\Classmates;
 use App\Services\Stars\Fireflies;
 use App\Services\Stars\GameWeek;
 use App\Services\Stars\Profile;
@@ -41,7 +43,9 @@ final class AccountController
     {
         $class = ClassAccess::current();
         $this->sessions->owner($request, $class);
-        SemesterService::ensureCurrent();
+        if (! $request->routeIs('stars.mini.classmates', 'stars.mini.preview')) {
+            SemesterService::ensureCurrent();
+        }
 
         return DB::transaction(function () use ($class, $request, $load) {
             $owner = $this->sessions->owner($request, $class);
@@ -66,10 +70,43 @@ final class AccountController
             + $rehearsal->studentView($class, $owner->id));
     }
 
+    public function classmates(Request $request, Classmates $profiles, ?string $key = null)
+    {
+        return $this->read($request, fn ($class, $owner) => $profiles->read($class, $owner, $key, $request->routeIs('stars.mini.preview')));
+    }
+
+    private function lastCredit($class, int $student): ?array
+    {
+        $row = $class->rows('transactions')->where('student_id', $student)->where('earned_delta', '>', 0)
+            ->latest('id')->first(['id', 'kind', 'note', 'delta', 'detail_json']);
+        if (! $row) {
+            return null;
+        }
+        $credit = ['id' => $row->id, 'note' => $row->note, 'delta' => $row->delta];
+        if (str_starts_with($row->kind, 'human')) {
+            $subjects = collect(json_decode($row->detail_json, true)['subjects'] ?? [])
+                ->filter(fn ($s) => $s['base_diff'] + $s['progress_diff'] > 0);
+            if ($subjects->count() === 1) {
+                $subject = $subjects->first();
+                $credit['subject'] = $subject['title'];
+                $marks = $subject['marks'];
+                if (count($marks) === count($subject['previous_marks']) + 1
+                    && array_slice($marks, 0, -1) === $subject['previous_marks']) {
+                    $credit['mark'] = end($marks);
+                }
+            }
+        }
+
+        return $credit;
+    }
+
     public function me(Request $request)
     {
         return $this->read($request, fn ($class, $owner) => SemesterService::balance($class, $owner) + [
             'name' => $owner->display_name, 'class' => $class->name, 'published' => (bool) $class->term()->published_at,
+            'first_name' => Classmates::firstName($owner), 'preferences_key' => Classmates::key($class, $owner->id, 'preferences'),
+            'appearance' => Appearance::current($class, $owner),
+            'last_credit' => $this->lastCredit($class, $owner->id),
             'semester' => SemesterService::current($class)->id,
             'semesters' => $class->rows('semesters')->latest('starts_at')->get(['id', 'name']),
         ]);

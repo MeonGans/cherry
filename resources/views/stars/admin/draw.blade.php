@@ -79,8 +79,10 @@
                             @elseif($p->kind === 'stars')
                                 <input type="hidden" name="stars_amount" value="{{ $p->stars_amount }}">
                             @else
+                                <img src="/assets/stars/ui/chest_winter.png" width="58" alt="">
+                                <strong>Готовність · {{ $series->filter(fn ($i) => \App\Services\Stars\Design\Artwork::url($i->asset_path))->unique('slot')->count() }}/3</strong>
                                 @forelse($series as $item)
-                                    <label><input type="checkbox" name="items[]" value="{{ $item->id }}" @checked($selected->contains($item->id)) @disabled($spins->isNotEmpty())> {{ $item->name }}</label>
+                                    <label><input type="checkbox" name="items[]" value="{{ $item->id }}" @checked($selected->contains($item->id)) @disabled($live || $spins->isNotEmpty())> {{ $item->name }}</label>
                                 @empty
                                     <p>Спочатку збережіть обмін для цього заходу.</p>
                                 @endforelse

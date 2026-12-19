@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Stars\Admin\DesignController;
 use App\Http\Controllers\Stars\Admin\ProductController;
 use App\Http\Controllers\Stars\Admin\ShopController;
 use App\Http\Controllers\Stars\Admin\StarsController;
@@ -49,6 +50,12 @@ Route::prefix(config('stars.lab') ? 'stars-test' : 'stars')->name('stars.')->mid
             Route::post('human/runs/{run}/publish', 'publish')->whereNumber('run')->name('publish');
             Route::post('human/revisions/{revision}/decision', 'decision')->whereNumber('revision')->name('decision');
             Route::post('ledger/grants', 'grant')->name('grant');
+        });
+        Route::controller(DesignController::class)->group(function () {
+            Route::get('settings/appearance', 'appearance')->name('appearance');
+            Route::post('settings/appearance', 'publish')->name('design.publish');
+            Route::post('shop/collections', 'collection')->name('design.collection');
+            Route::post('shop/items', 'item')->name('design.item');
         });
         Route::get('games', [ShopController::class, 'games'])->name('games');
         Route::prefix('wheel/products')->controller(ProductController::class)->group(function () {
@@ -101,6 +108,8 @@ Route::prefix(config('stars.lab') ? 'stars-test' : 'stars')->name('stars.')->mid
         Route::post('mini/session', 'session')->name('session');
         Route::get('mini/me', 'me')->name('me');
         Route::get('mini/profile', 'profile')->name('mini.profile');
+        Route::get('mini/profile/preview', 'classmates')->name('mini.preview');
+        Route::get('mini/classmates/{key?}', 'classmates')->name('mini.classmates');
         Route::post('mini/profile', 'save')->name('mini.save');
         Route::post('mini/shop', 'purchase')->name('mini.shop');
         Route::post('mini/notifications', 'settings')->name('mini.notifications');

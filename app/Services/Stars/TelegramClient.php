@@ -22,8 +22,11 @@ final class TelegramClient
         HTML;
 
     public const PIN = "🔑 <b>Відкрий свій кабінет</b>\n\nНадішли сюди свій <b>PIN-код активації</b> одним повідомленням.\n\nЩе не маєш коду? Попроси його у вчителя.";
+
     public const INVALID = "🔐 <b>Не вдалося активувати кабінет</b>\n\nПеревір PIN-код і надішли його ще раз. Великі й малі літери мають значення.\n\nЯкщо код не підходить, звернися до вчителя.";
+
     public const ACTIVATED = "🌟 <b>Твій кабінет готовий!</b>\n\nТепер тут з’являтимуться новини про твої зірки й нагороди. Обирай, які сповіщення отримувати, у кабінеті.";
+
     public const DRAWING = "🎡 <b>Триває розіграш</b>\n\nКолесо фортуни вже крутиться! Перевір баланс після оголошення результату.";
 
     public static function keyboard(): array
@@ -87,9 +90,13 @@ final class TelegramClient
                 }
                 $period = SemesterService::current($class);
                 $sums = SemesterService::balance($class, $class->activeStudents()->find($student->id), $period);
+
                 return self::balanceText($sums['balance'], $sums['available'], $period->open);
             });
             $body['reply_markup'] = ['inline_keyboard' => [[['text' => 'Відкрити кабінет'] + $app]]];
+        }
+        if (config('stars.lab') && ($student || $mode === 'start')) {
+            $body['text'] .= "\n\n<i>".Release::LABEL.'</i>';
         }
         $this->send('sendMessage', $body + ['parse_mode' => 'HTML']);
     }

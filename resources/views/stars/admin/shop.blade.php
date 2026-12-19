@@ -4,6 +4,7 @@
     $zone = App\Services\Stars\StarsClock::kyiv();
     $date = fn($s) => Carbon\CarbonImmutable::parse($s,'UTC')->tz($zone)->format('d.m.Y H:i');
 @endphp
+@include('stars.admin.catalog')
 <div class="flex gap-2"><a class="btn" href="#prices">Каталог і ціни</a><a class="btn" href="#orders">Повернення</a><a class="btn" href="{{ route('stars.games') }}">Світлячки →</a></div>
     <section class="panel space-y-3">
         <h2 class="text-xl font-bold">Знижки · {{ $class->name }}</h2>
@@ -23,12 +24,12 @@
             <button class="btn btn-primary">Призначити знижку</button>
         </form>
     </section>
-    <details id="prices" class="panel space-y-2" open><summary>Базові ціни у зірках · {{ count($items) }} товарів</summary>
+    <details id="prices" class="panel space-y-2"><summary>Базові ціни у зірках · {{ count($items) }} товарів</summary>
         @foreach($items as $item)
             <form method="post" action="{{ route('stars.price',$item->id) }}" class="price flex flex-wrap gap-2 items-center">
                 @include('stars.admin.key')
                 <input type="hidden" name="version" value="{{ $item->price_version }}">
-                <img src="/{{ $item->asset_path }}" width="48" alt="">
+                @if($item->asset_path)<img src="/{{ $item->asset_path }}" width="48" alt="">@endif
                 <span class="badge">{{ $collections[$item->collection_id] }} · {{ ['avatar'=>'Аватар','frame'=>'Рамка','background'=>'Фон'][$item->slot] }}</span>
                 <label>{{ $item->name }} <input type="number" name="price" min="1" max="1000000" value="{{ $item->base_price }}" required aria-label="Ціна в зірках"></label>
                 <button class="btn btn-outline-primary">Зберегти ціну</button>

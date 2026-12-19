@@ -28,12 +28,13 @@
     $active = match(request()->route()->getName()) {
         'stars.products' => $lab ? 'products' : 'wheel',
         'stars.rehearsal' => $lab ? 'rehearsal' : 'wheel',
-        'stars.token' => 'settings',
+        'stars.token', 'stars.appearance' => 'settings',
         default => Illuminate\Support\Str::after(request()->route()->getName(), 'stars.'),
     };
     $title = match(request()->route()->getName()) {
         'stars.products' => 'Фізичні товари',
         'stars.rehearsal' => 'Репетиція колеса',
+        'stars.appearance' => 'Оформлення',
         'stars.lab' => 'Тестовий клас',
         'stars.lab.messages' => 'Приклади сповіщень',
         default => $pages[$active][0],
@@ -43,6 +44,7 @@
         'stars.admin', 'stars.lab', 'stars.lab.messages' => $lab ? '' : '/lab',
         'stars.rehearsal' => '/wheel',
         'stars.products' => '/wheel/products',
+        'stars.appearance' => '/settings/appearance',
         default => '/'.$active,
     };
 @endphp
@@ -53,6 +55,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $lab ? 'TEST · ' : '' }}{{ $title }} · Stars 2.0</title>
     <link rel="stylesheet" href="{{ asset('assets/stars/admin.css') }}?v=3">
+    @if(isset($design))
+        <link rel="stylesheet" href="/assets/stars/mini.css?v=14">
+        <link rel="stylesheet" href="/assets/stars/design.css?v=14">
+        <script src="/assets/stars/portrait.js?v=14" defer></script>
+        <script src="/assets/stars/design.js?v=14" defer></script>
+    @endif
 </head>
 <body>
 <a class="skip" href="#workspace">До вмісту</a>
@@ -89,6 +97,7 @@
     @else
         <a class="back" href="{{ route('admin.dashboard') }}">← &nbsp; До CherryCamp</a>
     @endif
+    <small class="px-3 py-2 text-center">{{ \App\Services\Stars\Release::LABEL }}</small>
 </aside>
 <div id="shade" hidden></div>
 <header>

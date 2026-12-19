@@ -1,26 +1,232 @@
-[hidden]{display:none!important}
-nav,#tabs{display:flex;flex-wrap:wrap;gap:.3rem}
-nav button,#tabs button{flex:auto;padding:.55rem .42rem;font-size:.9rem}
-button[aria-pressed=true],#play,#pay,#save{color:white;background:#6044cb;border-color:#6044cb}
-button:disabled{opacity:.55;cursor:default}
-label{display:block;margin:.65rem 0}
-#feedback:empty{display:none}
-#feedback{padding:.65rem;border-left:3px solid #32c696}
-.look{position:relative;isolation:isolate;overflow:hidden;border-radius:1.2rem;margin:.8rem 0;aspect-ratio:2;max-height:15rem}
-.look img{position:absolute;inset:0;height:100%;width:100%;object-fit:cover}
-.look img+img{height:83%;top:8.5%;object-fit:contain}
-.look img:last-child{height:95%;top:2.5%}
-#goods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.75rem 0;max-height:44vh;overflow:auto}
-#goods button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;overflow-wrap:anywhere;font-size:.94rem}
-#goods img{width:100%;height:5rem;object-fit:contain}
-#goods small{line-height:1.35}
-#cart:not(:empty),.soon,.forest{margin:1rem 0;background:var(--tg-theme-bg-color,#fff);border-radius:1rem;padding:1rem}
-.forest{text-align:center;color:#f4ffe6;background:radial-gradient(ellipse at bottom,#268276,#0a3942 65%,#10243a);box-shadow:inset 0 -15px 60px #003426}
-.forest button{background:#113d42;border-color:#8ffbc9}
-#glade{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;padding:1rem;margin:auto;max-width:21rem}
-#glade button{border-radius:50%;aspect-ratio:1;position:relative;background:radial-gradient(circle,#affe91 7%,#8dd47b 10%,#497b59 14%,#09403370 56%);transition:box-shadow .08s;touch-action:manipulation}
-#glade button:before,#glade button:after{content:'';position:absolute;inset:24% 51% 51% 34%;background:#dafff896;border-radius:90% 40%;transform:rotate(-52deg)}
-#glade button:after{transform:scaleX(-1) rotate(-52deg);left:51%;right:34%}
-#glade button.lit{opacity:1;box-shadow:0 0 2rem #edff80,inset 0 0 1.2rem #fdff6a;outline:3px solid #feffa4;background:radial-gradient(circle,#fff 9%,#faff5d 18%,#95e75070)}
-#glade button.wrong{outline:3px solid #ff8f94}
-@media(max-width:390px){nav button{flex-basis:42%}#tabs button{font-size:.8rem;padding:.5rem .2rem}}
+/* Theme tokens are shared with the teacher's preview. */
+[data-theme] {
+    --base:#111329; --panel:#202440; --ink:#fafaff; --muted:#c2c5e5;
+    --accent:#c2afff; --on:#231842; --gold:#ffdb80; --line:#43476c;
+    --glow:#49337688; --r:21px; --heading:system-ui,sans-serif;
+    color-scheme:dark;
+}
+[data-theme=day] {
+    --base:#faf5eb; --panel:#fffefa; --ink:#352320; --muted:#684e41;
+    --accent:#ac4124; --on:white; --gold:#854100; --line:#d5b9a8;
+    --glow:#ffddbb88; --r:14px; --heading:Georgia,serif;
+    color-scheme:light;
+}
+[data-theme=mint] {
+    --base:#072325; --panel:#113436; --ink:#effff6; --muted:#b7dbce;
+    --accent:#aff584; --on:#0c2c22; --gold:#ffe792; --line:#37665f;
+    --glow:#26735877; --r:6px; --heading:monospace;
+}
+.orbit,.orbit * {box-sizing:border-box; min-width:0}
+.orbit [hidden] {display:none!important}
+.orbit {
+    margin:auto; max-width:32rem; padding:12px max(10px,env(safe-area-inset-right)) 12px max(10px,env(safe-area-inset-left));
+    background:radial-gradient(ellipse at 80% 0,var(--glow),transparent 23rem),var(--base);
+    color:var(--ink); font:1rem/1.4 system-ui,sans-serif; overflow-wrap:anywhere;
+}
+body.orbit {min-height:100dvh; padding-top:max(12px,env(safe-area-inset-top),var(--tg-content-safe-area-inset-top,0px))}
+.orbit :is(button,input,select) {
+    font:inherit; color:inherit; accent-color:var(--accent); min-height:44px; padding:8px 12px;
+    border-radius:var(--r); border:1px solid var(--line); background:var(--panel); max-width:100%;
+}
+.orbit :is(button,summary) {font-size:.84rem; font-weight:650; cursor:pointer; min-width:44px; touch-action:manipulation}
+.orbit :is(button:active,summary:active) {filter:brightness(1.12)}
+.orbit :focus-visible {outline:3px solid var(--gold); outline-offset:2px}
+.orbit button:disabled {opacity:.62; cursor:default}
+.orbit .primary,.orbit nav button[aria-pressed=true] {background:var(--accent); color:var(--on); border-color:transparent; font-weight:750}
+.orbit h1,.orbit h2,.orbit h3 {font-family:var(--heading); margin:.65em 0; line-height:1.2; letter-spacing:-.025em}
+.orbit h1 {font-size:1.55rem; font-weight:850; margin:0}
+.orbit h2 {font-size:1.27rem}
+.orbit h3 {font-size:1.03rem}
+.orbit p {font-size:.875rem}
+.orbit small {font-size:.8rem; color:var(--muted); display:block}
+.orbit :is(p,small,div):empty:not(.look,.fx,.medal,.cut,.silhouette) {margin:0}
+.orbit :is(p,small):empty {display:none}
+.orbit .row,.orbit header {display:flex; align-items:center; justify-content:space-between; gap:9px}
+.orbit header {gap:6px; margin-bottom:16px; flex-wrap:wrap}
+.orbit .logo {font-size:1.3rem; letter-spacing:-.06em}
+.orbit .logo span,.gold,#bonus,.pass strong,#credit strong {color:var(--gold)}
+#classLink,#gear {font-size:.76rem; background:#ffffff08}
+#gear {display:grid; place-items:center; padding:8px}
+#balance {margin-left:auto; border-radius:var(--r); background:var(--panel); color:var(--gold); padding:7px 10px; white-space:nowrap}
+.orbit svg {width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+.orbit .lab-mark {background:#ffd760; color:#302055; padding:4px 9px; border-radius:8px; display:inline-block; margin-bottom:8px}
+.orbit main {display:flex; flex-direction:column; min-height:calc(100dvh - 24px)}
+.orbit nav {
+    display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; position:sticky; bottom:0;
+    padding:10px 0 max(8px,env(safe-area-inset-bottom),var(--tg-content-safe-area-inset-bottom,0px));
+    background:var(--base); z-index:5; margin-top:auto;
+}
+.orbit nav button {display:grid; justify-items:center; gap:4px; color:var(--muted); padding:7px 0; font-size:.75rem; background:transparent; border:0}
+.orbit :is(button,input,summary,details) {scroll-margin-bottom:6rem}
+.orbit label {display:flex; gap:10px; align-items:center; min-height:44px; font-size:.91rem; cursor:pointer}
+.orbit input[type=checkbox] {width:21px; height:21px; min-height:21px; flex:none}
+.orbit dialog {
+    width:min(94vw,26rem); max-height:88dvh; padding:16px; border:1px solid var(--line);
+    border-radius:var(--r); background:var(--base); color:var(--ink); overflow:auto;
+}
+.orbit dialog::backdrop {background:#080822b5; backdrop-filter:blur(5px)}
+.orbit dialog .row:last-child {margin-top:15px}
+.orbit dialog .row:last-child button {flex:auto}
+.orbit:has(dialog[open]) {overflow:hidden}
+#feedback,#note {padding:12px; border-left:3px solid var(--accent); background:var(--panel)}
+#settingsError,#confirmError {color:var(--gold)}
+#searchName {width:100%; margin:10px 0}
+#classGrid {display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; overflow:auto; max-height:52dvh; padding:4px}
+#classGrid p {grid-column:1/-1}
+#classGrid button {padding:6px}
+#classGrid img {display:block; width:100%; aspect-ratio:1; object-fit:contain; clip-path:circle(39.453125%)}
+#guest {text-align:center}
+#toList {margin-top:12px}
+
+/* All profile surfaces use the same square and the same fixed aperture. */
+.orbit .look {
+    position:relative; aspect-ratio:2; isolation:isolate; overflow:hidden; border-radius:var(--r);
+    max-height:none; background:linear-gradient(135deg,#362764,#94b2d0);
+}
+.orbit .look :where(.scenery,.medal,.medal img,.cut,.fx) {
+    position:absolute; inset:0; margin:auto; width:100%; height:100%; max-width:none; object-fit:contain;
+}
+.orbit .look .medal {width:48%; height:96%; z-index:2}
+.orbit .cut {clip-path:circle(39.453125% at 50% 50%)}
+.orbit .cut img {transform:none; object-position:center}
+.orbit .silhouette {background:radial-gradient(circle at 50% 38%,#ece9ff 16%,transparent 16.5%),radial-gradient(circle at 50% 93%,#ece9ff 32%,#372d53 32.5%)}
+.fx {pointer-events:none; z-index:1}
+.fx i {position:absolute; width:3px; height:3px; border-radius:50%; background:#fff8d6; box-shadow:0 0 6px 1px #ffdf9a; animation:glimmer 5s ease-in-out infinite}
+.fx.mars:after {content:''; position:absolute; left:0; top:25%; width:26%; height:52%; background:radial-gradient(#fff6aeaa,transparent 69%); animation:glimmer 5s infinite}
+.fx.mars i {width:5px; height:5px; clip-path:polygon(50% 0,65% 35%,100% 50%,65% 65%,50% 100%,35% 65%,0 50%,35% 35%)}
+.fx.mars:before {content:''; position:absolute; top:9%; left:-20%; width:17%; height:2px; background:linear-gradient(90deg,transparent,white); animation:meteor 6s infinite}
+.fx.forest i,.fx.bubbles i,.fx.dust i {animation-name:rise}
+.fx.forest i {background:#e0ff85; box-shadow:0 0 6px 2px #cdff53}
+.fx.bubbles i {width:6px; height:6px; border:1px solid #bdffff; background:none; box-shadow:none}
+.fx.water i {width:16px; height:2px; background:#e2f6ff; box-shadow:0 0 6px #b8ffff}
+.fx.neon i {background:#ff9ffd; box-shadow:0 0 6px 1px #ff75ff; width:8px; height:2px}
+.fx.aurora:before {content:''; position:absolute; top:0; width:100%; height:35%; background:linear-gradient(135deg,transparent 20%,#7affc967,transparent 70%); animation:aurora 9s infinite alternate}
+@keyframes glimmer {0%,100%{opacity:.12; transform:scale(.5)} 50%{opacity:1; transform:scale(1.25)}}
+@keyframes rise {0%{opacity:0; transform:translateY(12px)} 50%{opacity:.95} 100%{opacity:0; transform:translate(8px,-40px)}}
+@keyframes meteor {0%{opacity:0; transform:translate(0,0) rotate(19deg)} 5%{opacity:.95} 20%,100%{opacity:0; transform:translate(310%,52px) rotate(19deg)}}
+@keyframes aurora {from{transform:translateX(-25%); opacity:.4} to{transform:translateX(25%); opacity:.85}}
+:is(.offscreen,.paused) .fx :is(i),:is(.offscreen,.paused) .fx:before,:is(.offscreen,.paused) .fx:after {animation-play-state:paused}
+.still .fx {display:none}
+@media(prefers-reduced-motion:reduce) {.fx {display:none}}
+
+/* Home */
+#greeting {border-radius:0; overflow:visible; margin-bottom:14px}
+#subtitle {text-transform:uppercase; font-size:.65rem; font-weight:750; letter-spacing:.16em; margin-bottom:5px}
+#greeting button {flex:none; max-width:48%}
+.orbit .card,.orbit details,#cart:not(:empty) {
+    padding:15px; background:var(--panel); border:1px solid var(--line); border-radius:var(--r); margin:13px 0;
+}
+.orbit details {padding:0 12px}
+.orbit summary {padding:12px 0; min-height:44px}
+.orbit .welcome,#welcome {margin-bottom:12px; position:relative; isolation:isolate}
+.orbit :is(.welcome,#welcome) img {width:100%; aspect-ratio:2; object-fit:contain; display:block; border-radius:var(--r)}
+.orbit :is(.welcome,#welcome):has(img) strong {display:block; padding:10px 12px; background:#111329cf; color:white; margin-top:-42px; position:relative; border-radius:0 0 var(--r) var(--r)}
+#home b {font-size:1.06rem; letter-spacing:-.025em}
+#event {background:linear-gradient(115deg,#272844,#242041); color:#fafaff}
+#event small,#event #available {color:#deddf7}
+#when {background:#44385f; padding:6px 10px; border-radius:15px}
+.pass {margin:15px 0}
+.pass strong {color:#ffdb80}
+.pass>div,.gameLink>div {display:grid; gap:5px; flex:1; line-height:1.25}
+.pass .ticket {width:clamp(66px,23%,94px)}
+#available {border-top:1px solid #ffffff26; padding-top:11px; font-size:.82rem}
+.gameLink img {width:19%; max-width:64px}
+.gameLink button,.pass button {min-width:74px}
+#combo {display:flex; gap:14px; align-items:center; padding:12px 15px; margin:12px 0; background:radial-gradient(at bottom left,#923e60,#412750 70%); color:white; border:1px solid #a06490; border-radius:var(--r)}
+#combo:after {content:"✦"; margin-left:auto; color:#ffda99; font-size:1.35rem}
+#combo strong {display:grid; place-items:center; color:#672041; font-size:1.55rem; background:linear-gradient(#ffe6a8,#ffc369); border-radius:50%; width:52px; height:52px; flex:none; font-weight:900; box-shadow:inset 0 -3px #df9756}
+#combo small {color:#ffebf6; margin-top:3px}
+#combo small+small {color:#ffda99; font-weight:700}
+
+/* Wardrobe and collections */
+.orbit .tabs {display:flex; gap:2px; background:var(--panel); padding:3px; border-radius:var(--r); flex-wrap:wrap}
+.orbit .tabs button {flex:1 0 auto; padding:7px; border:none; color:var(--muted); font-size:.78rem}
+#wallet .tabs button[aria-pressed=true]:before {content:"✓ " / ""}
+#tabs button[aria-pressed=true],.orbit .tabs button[aria-pressed=true] {background:var(--accent); color:var(--on); font-weight:800}
+[data-theme=night] #tabs button[aria-pressed=true] {background:#c2afff; color:#231842}
+#route:not(:empty) {margin-top:8px}
+#reset,.orbit .link {color:var(--accent); border:0; background:none; padding:4px}
+#wardrobe .look {margin:4px 0 14px}
+#personal>button,#save,#pay {width:100%; margin:4px 0}
+#goods,#library {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:12px 0; padding:2px}
+#goods.collections {grid-template-columns:minmax(0,1fr)}
+.orbit .panorama {
+    position:relative; isolation:isolate; display:flex; align-items:center; border:1px solid #505078;
+    color:white; background:linear-gradient(135deg,#392e65,#879aba); border-radius:var(--r);
+    width:100%; aspect-ratio:3.2; overflow:hidden; padding:0; text-align:left;
+}
+.orbit .panorama img {position:absolute; inset:0; width:100%; height:100%; max-width:none; object-fit:cover; object-position:center}
+.orbit .panorama .hero {left:54%; top:0; width:49%; height:115%; object-fit:contain}
+.orbit .panorama:after {content:''; position:absolute; inset:0; background:linear-gradient(90deg,#11132afa,#11132a9c 42%,transparent 70%)}
+.orbit .panorama .caption {position:relative; z-index:1; width:63%; padding:8px 0 8px 4%; text-shadow:0 1px 3px #111329; line-height:1.18}
+.orbit .caption strong {font-size:1.1rem; font-family:var(--heading)}
+.orbit .caption small {color:#fafaff; margin-top:6px}
+#goods .item {position:relative; display:flex; flex-direction:column; gap:4px; text-align:left; padding:10px}
+#goods .item img {width:100%; height:5.6rem; object-fit:contain; background:radial-gradient(ellipse,var(--glow),transparent 72%); border-radius:10px; margin-bottom:6px}
+#goods .item[aria-pressed=true] {outline:2px solid var(--accent); border-color:transparent}
+#goods .item[aria-pressed=true]:after {position:absolute; top:6px; right:6px; content:'✓'; padding:3px 7px; background:var(--accent); color:var(--on); border-radius:50%}
+#summary {display:grid; gap:9px}
+#summary p {margin:0}
+
+/* Games */
+#library h2 {grid-column:1/-1; margin:4px 0}
+#library button {display:grid; gap:7px; justify-items:center; padding:12px 4px; font-size:.92rem}
+#library img {width:80%; height:105px; object-fit:contain}
+#library button:disabled {filter:grayscale(1); opacity:.85}
+#library button:enabled {color:#fafaff; background:radial-gradient(#39655a,#17273d); border-color:#aff584}
+#library button:enabled small {color:#c4ffad}
+#field {text-align:center; border-radius:var(--r); background:radial-gradient(ellipse at 50% 23%,#1e5045,transparent 48%),linear-gradient(#142339,#101a2e); color:white; padding:14px}
+#field small {color:#bfdbd8}
+#field button {background:#113d42; color:#f4ffe6; border-color:#8ffbc9}
+#backGames {display:block; border:none; padding:4px}
+#intro img {width:112px; max-width:45%; filter:drop-shadow(0 5px 14px #bef64740)}
+#stats {display:grid; grid-template-columns:1fr 1.3fr; background:#0a172785; border-radius:16px; padding:13px 0; margin:15px 0 8px}
+#stats>div+div {border-left:1px solid #ffffff25}
+#stats strong {display:block; margin-top:4px}
+#limit {padding:7px 5px 15px}
+#prize {color:#ffdf84; font-size:.875rem; max-width:62%}
+#track {flex:1; display:flex; gap:4px}
+#track i {flex:1; height:8px; border-radius:10px; background:#567277}
+#track i.filled {background:#b4f698}
+#signal {margin:2px 0 12px; color:#bcf5cf}
+#stage {font-size:1.25rem; font-weight:750}
+#field #play,#exit {width:100%; font-size:1rem}
+#field #play {background:#b4f698; color:#112a29}
+#glade {display:grid; grid-template-columns:repeat(3,1fr); gap:12px; max-width:19rem; margin:16px auto}
+#field #glade button {border-radius:50%; aspect-ratio:1; font-size:1.25rem; opacity:1; background:radial-gradient(#447957,#09403370); touch-action:manipulation}
+#field #glade .lit {color:#193126; box-shadow:0 0 1.5rem #edff80; outline:3px solid #feffa4; background:radial-gradient(#fff,#faff5d,#95e750)}
+#glade .wrong {outline:3px solid #ff8f94; position:relative}
+#glade .wrong:after {content:'×'; position:absolute; inset:0; display:grid; place-items:center; border-radius:50%; background:#78203a; color:#fff; font-size:2rem}
+#glade .correct {outline:3px solid #c9ff6b}
+
+/* Tickets */
+.orbit .ticket-card {color:white; background:radial-gradient(ellipse at top left,#603664,transparent 68%),linear-gradient(130deg,#30254c,#1a2039); border-color:#575071}
+.ticket-card small {color:#eee9ff}
+.pill {font-size:.8rem; background:#1a1c38; color:#85ffdd; padding:5px 10px; border-radius:18px}
+.stub {display:grid; grid-template-columns:42% 1fr; align-items:center; gap:12px; margin:15px 0}
+.stub img {width:100%; filter:drop-shadow(0 4px 5px #0a062d88)}
+.stub b {display:block; font-size:1.35rem; color:#ffdb80; margin:3px 0}
+.perforated {border-top:1px dashed #ffffff55; padding:12px 0; flex-wrap:wrap; font-size:.9rem}
+.perforated>div:first-child {flex:1; min-width:110px}
+.stepper {display:flex; background:#191b36; border-radius:18px}
+.orbit .stepper :is(button,input) {padding:0; background:transparent; border:none; text-align:center; width:44px; font-size:1.1rem; font-weight:bold}
+.stepper input {appearance:textfield}
+.stepper input::-webkit-inner-spin-button {appearance:none}
+.ticket-card .primary {width:100%}
+.prize-image {width:100%; height:110px; object-fit:contain}
+#journal .row {margin:12px 0}
+#journal select {font-size:.85rem}
+@media(max-width:370px) {
+    .orbit header {gap:4px}
+    .orbit .logo {font-size:1.08rem}
+    #classLink,#balance {padding:5px 7px; font-size:.74rem}
+    #home .card,#combo {padding:11px}
+    #combo:after {display:none}
+    .orbit .row,#combo {gap:6px}
+    .orbit .tabs button {padding:5px 4px; font-size:.74rem}
+    .orbit .caption strong,.orbit #home b {font-size:.93rem}
+    .orbit .caption small,.orbit nav button {font-size:.7rem}
+    .gameLink button,.pass button {min-width:62px; padding:8px}
+    #classGrid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:355px) {.stub {grid-template-columns:36% 1fr}}

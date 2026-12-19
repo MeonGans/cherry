@@ -287,6 +287,20 @@ final class StarsLabTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_release_label_only_in_test_bot_replies(): void
+    {
+        Http::fake(['https://api.telegram.org/bot123:fake/*' => Http::response(['ok' => true, 'result' => ['message_id' => 1]])]);
+        config(['stars.outbound' => true]);
+        $client = app(TelegramClient::class);
+        $class = ClassAccess::current();
+        $client->reply(12345, [$class, null, 'start']);
+        $label = \App\Services\Stars\Release::LABEL;
+        Http::assertSent(fn ($r) => str_ends_with($r->url(), '/sendMessage') && str_contains($r['text'], $label));
+        config(['stars.lab' => false]);
+        $client->reply(12345, [$class, null, 'start']);
+        $this->assertSame(TelegramClient::PIN, Http::recorded()->last()[0]['text']);
+    }
+
     public function test_all_message_samples_go_to_owner_at_night_without_writes_or_queueing(): void
     {
         Queue::fake();

@@ -18,7 +18,26 @@ final class WheelAdapter
     public function series(SchoolClass $class, int $event)
     {
         return $class->rows('items')->where('channel', 'wheel')->whereNull('base_price')->where('is_active', 1)
-            ->whereIn('collection_id', $class->rows('collections')->where('kind', 'wheel')->where('code', "wheel/$event")->select('id'));
+            ->whereNotNull('asset_path')
+            ->whereIn('collection_id', $class->rows('collections')->where('kind', 'wheel')->where('is_active', 1)->where('code', "wheel/$event")->select('id'));
+    }
+
+    private function checkSeries(SchoolClass $class, int $event, array $items, int $quantity): void
+    {
+        $valid = $this->series($class, $event)->whereIn('id', $items)->get()
+            ->filter(fn ($item) => Design\Artwork::url($item->asset_path));
+        abort_if($valid->count() !== count($items) || ($quantity && (count($items) !== 3
+            || array_diff(array_keys(Catalog::PRICES), $valid->pluck('slot')->all()))), 422, 'chest_incomplete');
+    }
+
+    public function checkChest(SchoolClass $class, int $event): void
+    {
+        $chest = $class->rows('wheel_prizes')->where(['event_id' => $event, 'kind' => 'chest', 'is_enabled' => 1])
+            ->where('remaining_qty', '>', 0)->first();
+        if ($chest) {
+            $ids = $class->rows('chest_items')->where(['event_id' => $event, 'prize_id' => $chest->id])->pluck('item_id')->all();
+            $this->checkSeries($class, $event, $ids, $chest->remaining_qty);
+        }
     }
 
     public function stock(SchoolClass $class, int $event, bool $lock = false): Collection
@@ -99,12 +118,12 @@ final class WheelAdapter
             }
             if ($kind === 'chest') {
                 $links = $class->rows('chest_items')->where('event_id', $event)->where('prize_id', $id);
-                $frozen = $class->rows('spins')->where('event_id', $event)->exists();
+                $frozen = $live || $class->rows('spins')->where('event_id', $event)->exists();
                 $old = $links->orderBy('item_id')->pluck('item_id')->all();
                 $items = array_map('intval', $data['items'] ?? ($frozen ? $old : []));
                 sort($items);
                 abort_if($frozen && $items !== $old, 409);
-                abort_if(($qty && ! $items) || $this->series($class, $event)->whereIn('id', $items)->count() !== count($items), 422);
+                $this->checkSeries($class, $event, $items, $qty);
                 if ($items !== $old) {
                     $links->delete();
                     foreach ($items as $item) {

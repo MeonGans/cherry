@@ -20,3 +20,5 @@ yarn-error.log
 /.vscode
 
 /storage/stars-test/
+/storage/orbit-check/
+/public/assets/stars/[0-9]*/

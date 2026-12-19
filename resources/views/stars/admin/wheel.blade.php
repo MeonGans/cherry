@@ -14,6 +14,7 @@
         </div>
     @endunless
     @if($settings)
+        <a class="btn btn-primary" href="{{ route('stars.appearance') }}">Оформлення класу</a>
         <section class="panel space-y-2">
             <h2>Доступ і сповіщення</h2>
             <p>Кабінет учня {{ config('stars.students') ? 'відкритий' : 'закритий' }}. Відправлення {{ config('stars.outbound') ? 'увімкнено' : 'вимкнено' }}.</p>

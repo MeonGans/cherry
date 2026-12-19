@@ -38,12 +38,13 @@ if ($mode === 'telegram' && ($_SERVER['HTTP_HOST'] !== parse_url($telegram['url'
     || ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') !== 'https')) {
     deny();
 }
-if ($method === 'GET' && preg_match('~^/assets/stars/([a-z0-9-]+)\.(css|js|svg)$~D', $path, $asset)) {
+if ($method === 'GET' && preg_match('~^/assets/stars/(?:ui/|[0-9]+/(?:avatar|frame|background|welcome)/)?([a-z0-9_-]+)\.(css|js|svg|png|webp)$~D', $path, $asset)) {
     $file = public_path(ltrim($path, '/'));
     if (! is_file($file)) {
         deny();
     }
-    header('Content-Type: '.['css' => 'text/css', 'js' => 'application/javascript', 'svg' => 'image/svg+xml'][$asset[2]]);
+    header('Content-Type: '.['css' => 'text/css', 'js' => 'application/javascript', 'svg' => 'image/svg+xml',
+        'png' => 'image/png', 'webp' => 'image/webp'][$asset[2]]);
     readfile($file);
     exit;
 }

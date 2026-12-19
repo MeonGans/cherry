@@ -1,0 +1,19 @@
+#designer [hidden],.design-grid [hidden] {display:none!important}
+#designer :is(button,select,input:not([type=hidden],[type=checkbox])),.design-grid :is(button,select,input:not([type=hidden],[type=checkbox])) {min-height:44px}
+.design-grid {display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.12fr); gap:22px}
+.design-grid>* {min-width:0}
+.design-form {display:grid; gap:12px}
+.design-form :is(input:not([type=checkbox]),select) {width:100%}
+.design-form .flex label {flex:auto}
+.design-grid .orbit {width:100%; border-radius:var(--r); padding:12px}
+.design-grid .orbit p {color:var(--muted)}
+.design-grid .look+.look {margin-top:10px}
+#catalogRows {max-height:80vh; overflow:auto; padding:5px; display:flex; flex-direction:column; gap:7px}
+#catalogRows button {display:flex; flex:none; align-items:center; text-align:left; background:white; padding:10px; border-radius:13px; border:1px solid var(--line); gap:12px}
+#catalogRows button span {min-width:0; overflow-wrap:anywhere}
+#catalogRows button[aria-pressed=true],#catalogRows button:hover {border-color:var(--accent); background:#f3f0ff}
+#catalogRows img {width:22%; height:64px; object-fit:contain; border-radius:8px; background:#171933}
+#catalogRows small {display:block; color:var(--muted)}
+#checker {width:100%; height:130px; object-fit:contain; border-radius:8px; background:repeating-conic-gradient(#ddd 0 25%,white 0 50%) 0 / 20px 20px}
+#sample .panorama {margin-top:10px}
+@media(max-width:900px) {.design-grid {grid-template-columns:minmax(0,1fr)} #catalogRows {max-height:42vh}}

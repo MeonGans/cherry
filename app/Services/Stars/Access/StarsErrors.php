@@ -48,8 +48,14 @@ final class StarsErrors
         if ($status === 422 && $request->routeIs('stars.import') && preg_match('/^student:(\d+)$/D', $e->getMessage(), $row)) {
             $message = "Перевірте рядок №{$row[1]}, відповідність колонок і дублікати.";
         }
+        if ($status === 422 && $e->getMessage() === 'chest_incomplete') {
+            $message = 'Для скрині виберіть один активний аватар, одну рамку й один фон з графікою.';
+        }
         if ($status === 422 && $e->getMessage() === 'stock_shortage') {
             $message = 'Перевірте залишок товару й резерв інших заходів.';
+        }
+        if ($request->routeIs('stars.design.*') && $e instanceof ValidationException) {
+            $message = collect($e->errors())->flatten()->first();
         }
         $body = ['code' => $code, 'message' => $message, 'request_id' => self::requestId($request)];
         if ($request->is('stars/admin/*', 'stars-test/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {

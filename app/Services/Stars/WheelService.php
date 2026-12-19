@@ -28,6 +28,7 @@ final class WheelService
             $now = StarsClock::now();
             if ($command === 'start') {
                 abort_unless($row->status === 'planned' && (! $row->wheel_starts_at || $row->wheel_starts_at <= $now->format('Y-m-d H:i:s.u')), 409);
+                $this->adapter->checkChest($class, $event);
                 $class->rows('wheel_events')->where('id', $event)->update(['status' => 'live', 'updated_at' => $now]);
                 $this->advance($class, $event);
 

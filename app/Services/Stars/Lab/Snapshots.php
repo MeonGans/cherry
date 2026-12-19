@@ -22,7 +22,7 @@ final class Snapshots
     private const TABLES = [
         'actions', 'semesters', 'wheel_events', 'exchanges', 'transactions',
         'human_terms', 'human_courses', 'human_roster', 'human_runs', 'human_revisions', 'human_grades',
-        'collections', 'items', 'discounts', 'order_lines', 'products', 'wheel_prizes',
+        'collections', 'items', 'appearances', 'design_changes', 'discounts', 'order_lines', 'products', 'wheel_prizes',
         'product_allocations', 'chest_items', 'tickets', 'spins', 'inventory', 'profile_changes',
         'game_weeks', 'firefly_games', 'firefly_rewards', 'firefly_records',
         'achievement_progress', 'achievement_awards', 'outbox', 'notices',
@@ -30,7 +30,9 @@ final class Snapshots
 
     private const STUDENT_FIELDS = ['balance', 'total_earned_stars', 'notify_awards', 'notify_tickets'];
 
-    public function __construct(private WheelAdapter $wheel, private WheelRehearsal $rehearsal) {}
+    public function __construct(private WheelAdapter $wheel, private WheelRehearsal $rehearsal)
+    {
+    }
 
     public function listing(SchoolClass $class): ?Collection
     {

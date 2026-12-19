@@ -20,6 +20,7 @@ final class ShopController
             'discounts' => $class->rows('discounts')->latest('starts_at')->get(),
             'orders' => $class->rows('order_lines')->latest('id')->get()->groupBy('transaction_id'),
             'collections' => $class->rows('collections')->pluck('name', 'id'),
+            'design' => DesignController::catalog($class),
         ]);
     }
 

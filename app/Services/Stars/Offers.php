@@ -14,11 +14,18 @@ final class Offers
 
         return Actions::run($request, 'shop.price', [$item, $data], function ($class) use ($item, $data) {
             $row = $class->rows('items')->where(['channel' => 'shop', 'price_version' => $data['version']])->lockForUpdate()->find($item) ?? abort(409);
-            abort_if($data['price'] == 1 && $class->rows('discounts')->where(['status' => 'scheduled', 'item_id' => $item])->where('ends_at', '>', StarsClock::now())->exists(), 409);
-            $class->rows('items')->where('id', $item)->update(['base_price' => $data['price'], 'price_version' => $row->price_version + 1, 'updated_at' => StarsClock::now()]);
+            $class->rows('items')->where('id', $item)->update(self::priceChange($class, $row, (int) $data['price']) + ['updated_at' => StarsClock::now()]);
 
             return ['before' => $row->base_price, 'after' => (int) $data['price']];
         });
+    }
+
+    public static function priceChange(SchoolClass $class, object $row, int $price): array
+    {
+        abort_if($price === 1 && $class->rows('discounts')->where(['status' => 'scheduled', 'item_id' => $row->id])
+            ->where('ends_at', '>', StarsClock::now())->exists(), 409);
+
+        return ['base_price' => $price, 'price_version' => $row->price_version + 1];
     }
 
     public static function schedule(Request $request): array
@@ -49,7 +56,7 @@ final class Offers
 
             return [];
         }
-        $sets = $class->rows('collections')->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $start))
+        $sets = $class->rows('collections')->where('is_active', 1)->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $start))
             ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>=', $end))->select('id');
         $pool = $class->rows('items')->where(['channel' => 'shop', 'is_active' => 1])->where('base_price', '>', 1)->whereIn('collection_id', $sets)->pluck('id')->all();
         if ($data) {

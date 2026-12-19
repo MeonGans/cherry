@@ -15,7 +15,13 @@ final class Fireflies
     {
         $id = $student->id;
 
+        $start = StarsClock::parseLocal($week->week_start.'T00:00')->setTimezone(StarsClock::kyiv());
+
         return ['mode' => $week->game_mode, 'limit' => $week->game_mode === 'active' ? $week->multiplier : 0,
+            'promotion' => $week->game_mode === 'active' && $week->multiplier > 1 ? [
+                'name' => 'Комбо-тиждень', 'multiplier' => $week->multiplier,
+                'start' => $start->toIso8601String(), 'end' => $start->addWeek()->toIso8601String(),
+            ] : null,
             'earned' => $class->rows('firefly_rewards')->where(['student_id' => $id, 'week_id' => $week->id])->value('points') ?? 0,
             'record' => $class->rows('firefly_records')->where('student_id', $id)->value('best_length') ?? 0];
     }
