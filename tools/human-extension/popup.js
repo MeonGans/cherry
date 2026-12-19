@@ -95,13 +95,14 @@ function initPopup() {
       const token=byId('token').value.trim();
       byId('token').value='';
       const context=sync ? await service({type:'context',token}) : null;
-      const report=await collectClass({auto,send,signal:control.signal,update,wait:delay});
+      const report=await collectClass({auto,send,signal:control.signal,update,wait:delay,context});
+      const prepared=context && report.verified ? prepareSync(context,report.rows) : null;
       render(report);
-      if (context && report.verified) {
-        const prepared=prepareSync(context,report.rows);
+      if (prepared) {
         packet=prepared.packet;
         set('mapping',prepared.mapping.join('\n'));
-        set('packet','До надсилання · '+prepared.count+' тематичних. ПІБ залишаться у браузері.');
+        const extra=prepared.additions.length ? '\nНові курси учнів · '+prepared.additions.length+'\n'+prepared.additions.join('\n') : '';
+        set('packet','До надсилання · '+prepared.count+' тематичних. ПІБ залишаться у браузері.'+extra);
         show('confirm',true);
       }
     } catch (e) {

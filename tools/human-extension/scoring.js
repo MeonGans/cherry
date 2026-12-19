@@ -38,7 +38,7 @@ function courseName(title) {
     .replace(/\s*,\s*/g,', ').replace(/[“”«»]/g,'"');
 }
 
-function analyze(data) {
+function analyze(data,context=null) {
   const health = "здоров'я, безпека та добробут";
   const info = data.info;
   const notes = [], issues = [], students = [], absentIT = [], empty = [];
@@ -76,26 +76,26 @@ function analyze(data) {
       if (subject===health) withHealth++;
       else enabled.push(score);
     }
-    if (!seen.has(health)) problem('Не знайдено виключений курс «Здоров’я, безпека та добробут».');
-    if (seen.size===15 && !seen.has('інформатика')) absentIT.push(r.no);
-    else if (seen.size!==16) problem('Перевірте кількість предметів ('+seen.size+').');
+    if (!context && !seen.has(health)) problem('Не знайдено виключений курс «Здоров’я, безпека та добробут».');
+    if (!context && seen.size===15 && !seen.has('інформатика')) absentIT.push(r.no);
+    else if (!context && seen.size!==16) problem('Перевірте кількість предметів ('+seen.size+').');
     students.push({no:r.no,count:seen.size,all:sumScores(scores),active:sumScores(enabled)});
   }
-  if (catalog.size>16) issues.push('Перелік предметів відрізняється від зразка 7-Г.');
+  if (!context && catalog.size>16) issues.push('Перелік предметів відрізняється від зразка 7-Г.');
   if (absentIT.length===1) notes.push('У рядку №'+absentIT[0]+' є 15 предметів. Відсутня інформатика, як у контрольному прикладі.');
   if (absentIT.length>1) issues.push('Інформатика відсутня в кількох учнів. Звірте завантаження курсів.');
   if (empty.length) notes.push('Порожніх клітинок — '+empty.length+'. Перевірте, чи HUMAN завантажив оцінки.');
   if (byId<subjects) notes.push('Не всі курси мають видимі коди. Назви перевірено окремо.');
   const all = sumScores(students.map(s=>s.all)), active = sumScores(students.map(s=>s.active));
   const excluded = all.n - active.n;
-  const verified = !issues.length && students.length===30 && withHealth===30;
+  const verified = !issues.length && students.length===30 && (context!==null || withHealth===30);
   const reference = verified && subjects===479 && all.n===1093 && all.total===4712 &&
     active.n===882 && active.base===3424 && active.progress===104 && active.bonus===45 && !empty.length;
   if (verified && !reference) notes.push('Підсумок відрізняється від зразка за 17.12.2026. Перевірте зміни в журналі.');
   return {info,subjects,courses:ids.size,withHealth,students,all,active,excluded,notes,issues,verified,reference};
 }
 
-async function collectClass({auto,send,signal,update,wait}) {
+async function collectClass({auto,send,signal,update,wait,context=null}) {
   // Кожне натискання замовляє відкрите вікно розширення окремо.
   function checkStop() {
     if (signal.aborted) throw new Error('Перевірку зупинено. Уже відкриті рядки залишилися відкритими.');
@@ -113,6 +113,8 @@ async function collectClass({auto,send,signal,update,wait}) {
     stamp=result.stamp;
     return result;
   }
+  // During sync, prepareSync checks the exact per-student list after two stable reads.
+  const minimum=context ? Math.max(1, Math.min(...context.students.map(s=>s.courses.length))) : 15;
   const first = await call('roster');
   const i=first.info;
   update(i,'Перевіряю список');
@@ -121,7 +123,7 @@ async function collectClass({auto,send,signal,update,wait}) {
   if (auto) {
     for (const row of first.rows) {
       checkStop();
-      if (row.open && row.valid && row.count>=15) continue;
+      if (row.open && row.valid && row.count>=minimum) continue;
       if (!row.open) {
         if (!row.closed) throw new Error('Не знайдено стрілку в рядку №'+row.no+'. Відкрийте його вручну.');
         const state=await call('open',row.name);
@@ -133,7 +135,7 @@ async function collectClass({auto,send,signal,update,wait}) {
         const state=await call('sample',row.name);
         const r=state.row;
         update(state.info,'Чекаю на предмети в рядку №'+r.no);
-        if (r.open && r.valid && r.count>=15 && r.courses.every(c=>!c.broken)) {
+        if (r.open && r.valid && r.count>=minimum && r.courses.every(c=>!c.broken)) {
           const fingerprint=JSON.stringify(r.courses);
           if (last===fingerprint) { ready=true; break; }
           last=fingerprint;
@@ -149,7 +151,7 @@ async function collectClass({auto,send,signal,update,wait}) {
     const fingerprint=JSON.stringify(snapshot.rows.map(({name,open,valid,courses,count})=>
       [name,open,valid,count,courses]).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:0));
     if (previous===fingerprint) {
-      const report=analyze(snapshot);
+      const report=analyze(snapshot,context);
       if (auto && report.info.opened!==30) throw new Error('Під час завантаження частина рядків закрилася. Звірте список у HUMAN.');
       if (report.verified) report.rows = snapshot.rows;
       return report;

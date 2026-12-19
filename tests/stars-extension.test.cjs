@@ -61,3 +61,38 @@ test('worker allows only popup messages and two HTTPS endpoints, without cookies
     assert.ok(!JSON.stringify([url,params.body]).includes(token));
   }
 });
+
+test('first visible thematic respects pending subgroups and preserves mandatory courses', () => {
+  const {prepareSync} = vm.runInNewContext(read('scoring.js')+read('sync.js')+'\n({prepareSync})',{crypto});
+  const core={course_code:'100',subgroup:''};
+  const one={course_code:'101',subgroup:'1'}, two={course_code:'102',subgroup:'2'};
+  const context={schema:1,year_start:2026,term_no:1,disabled_courses:[],
+    students:[[core,one],[core,two],[core],[core]].map((courses,i)=>({
+      student_id:i+1,full_name:'Student '+i,courses,
+      pending_courses:i===2?[{...one,other_codes:['102']}]:[]
+    }))};
+  const cell=({course_code,subgroup})=>({courseId:course_code,
+    title:subgroup?'7-Г ('+subgroup+' група) Інформатика':'7-Г Математика',marks:['10']});
+  const rows=context.students.map((s,i)=>({no:i+1,name:s.full_name,courses:s.courses.map(cell)}));
+  assert.equal(prepareSync(context,rows).additions.length,0);
+  rows[2].courses.push(cell(two));
+  assert.throws(()=>prepareSync(context,rows),/підгрупи/);
+  rows[2].courses[1]={...cell(one),marks:[]};
+  assert.equal(prepareSync(context,rows).additions.length,0);
+  rows[2].courses[1]=cell(one);
+  rows[3].courses.push(cell(two));
+  const {packet,additions}=prepareSync(context,rows);
+  assert.equal(additions.length,2);
+  assert.equal(packet.students[2].courses[1].subgroup,'1');
+  assert.equal(packet.students[3].courses[1].subgroup,'2');
+  rows[3].courses.push(cell(two));
+  assert.throws(()=>prepareSync(context,rows),/Повтор/);
+  rows[3].courses.pop();
+  rows[3].courses[1].courseId='999';
+  assert.throws(()=>prepareSync(context,rows),/Невідомий курс/);
+  rows[3].courses.pop();
+  context.students[2].courses.push(one);
+  context.students[2].pending_courses=[];
+  rows[2].courses.pop();
+  assert.throws(()=>prepareSync(context,rows),/Неповний/);
+});

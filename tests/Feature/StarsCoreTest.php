@@ -299,6 +299,101 @@ class StarsCoreTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_first_thematic_activates_pending_and_known_courses_only_after_complete_sync(): void
+    {
+        config(['stars.expected_students' => 4]);
+        $data = $this->roster(4, 3);
+        $data['courses'][1]['subject_key'] = 'informatics';
+        $data['courses'][2]['subject_key'] = 'informatics_group2';
+        foreach ($data['students'] as $i => &$row) {
+            $row['courses'] = ['SYN01' => ''] + match ($i) {
+                0 => ['SYN02' => '1'],
+                1 => ['SYN03' => '2'],
+                default => [],
+            };
+        }
+        unset($row);
+        $data['students'][2]['pending_courses'] = ['SYN02' => '1'];
+        $bad = $data;
+        $bad['students'][1]['pending_courses'] = ['SYN02' => '1'];
+        $this->admin('students/import', $bad)->assertStatus(422);
+        $this->admin('students/import', $data)->assertOk();
+        $this->pat = $this->admin('sync-token')->assertOk()->json('token');
+        $this->get(self::ROOT.'admin/students')->assertOk()->assertSee('Очікує оцінки');
+        $waiting = $this->context()['students'][2];
+        $this->assertSame(['SYN03'], $waiting['pending_courses'][0]['other_codes']);
+        $this->assertCount(1, $waiting['courses']);
+        $this->send([7])->assertJsonPath('status', 'preview')->assertJsonPath('total', 18);
+        $this->publish()->assertOk();
+
+        $packet = $this->packet([7]);
+        foreach ([['SYN03', '2', [10]], ['SYN02', '2', [10]], ['SYN02', '1', []],
+            ['SYN02', '1', [null]], ['SYN04', '', [10]], ['NEW', '', [10]]] as [$code, $group, $marks]) {
+            $bad = $packet;
+            $bad['students'][2]['courses'][] = ['course_code' => $code, 'subgroup' => $group, 'marks' => $marks];
+            $this->api('sync', $bad)->assertStatus(422);
+        }
+        $packet['students'][2]['courses'][] = ['course_code' => 'SYN02', 'subgroup' => '1', 'marks' => [10]];
+        $packet['students'][3]['courses'][] = ['course_code' => 'SYN03', 'subgroup' => '2', 'marks' => [9]];
+        $partial = $packet;
+        $partial['run_uuid'] = (string) Str::uuid();
+        array_pop($partial['students'][0]['courses']);
+        $this->api('sync', $partial)->assertOk()->assertJsonPath('status', 'review');
+        $this->assertSame($waiting, $this->context()['students'][2]);
+        $this->assertSame(7, $this->class->rows('human_roster')->count());
+        $this->assertEquals(18, $this->class->rows('transactions')->sum('delta'));
+
+        $response = $this->api('sync', $packet)->assertOk()->assertJsonPath('credited_count', 2)
+            ->assertJsonPath('added_courses.0.subgroup', '1')->assertJsonPath('added_courses.1.subgroup', '2')->json();
+        $this->api('sync', $packet)->assertExactJson($response);
+        $this->get(self::ROOT.'admin/learning')->assertOk()->assertSee('Додані курси учнів');
+        $this->assertSame(8, $this->class->rows('human_roster')->count());
+        $this->assertSame([], $this->context()['students'][2]['pending_courses']);
+        $packet['run_uuid'] = (string) Str::uuid();
+        $this->api('sync', $packet)->assertStatus(409);
+        $packet['base_version'] = $response['sync_version'];
+        $this->api('sync', $packet)->assertOk()->assertJsonPath('unchanged_count', 4);
+        $packet['run_uuid'] = (string) Str::uuid();
+        array_pop($packet['students'][2]['courses']);
+        $this->api('sync', $packet)->assertOk()->assertJsonPath('status', 'review');
+        $this->assertEquals(28, $this->class->rows('transactions')->sum('delta'));
+        Http::assertNothingSent();
+    }
+
+    public function test_teacher_can_correct_only_an_unconfirmed_group_and_must_refresh_the_snapshot(): void
+    {
+        config(['stars.expected_students' => 3]);
+        $data = $this->roster(3, 3);
+        $data['courses'][1]['subject_key'] = 'informatics';
+        $data['courses'][2]['subject_key'] = 'informatics_group2';
+        $data['students'][0]['courses'] = ['SYN01' => '', 'SYN02' => '1'];
+        $data['students'][1]['courses'] = ['SYN01' => '', 'SYN03' => '2'];
+        $data['students'][2]['courses'] = ['SYN01' => ''];
+        $data['students'][2]['pending_courses'] = ['SYN02' => '1'];
+        $this->admin('students/import', $data)->assertOk();
+        $this->pat = $this->admin('sync-token')->assertOk()->json('token');
+        $this->send([7]);
+        $term = $this->class->term();
+        $id = $this->context()['students'][2]['student_id'];
+        $ids = $this->class->rows('human_courses')->pluck('id', 'course_code');
+        $path = 'students/'.$id.'/pending/'.$ids['SYN02'];
+        $input = ['term_id' => $term->id, 'sync_version' => $term->sync_version, 'confirmed' => 1,
+            'choice' => $ids['SYN03'].'-2'];
+        $this->admin($path, ['choice' => $ids['SYN01'].'-'] + $input, null, 'PUT')->assertStatus(422);
+        $this->admin($path, $input, null, 'PUT')->assertOk()->assertJsonPath('subgroup', '2');
+        $this->admin($path, $input, null, 'PUT')->assertStatus(409);
+        $this->publish()->assertStatus(409);
+        $this->assertSame('SYN03', $this->context()['students'][2]['pending_courses'][0]['course_code']);
+        $packet = $this->packet([7]);
+        $packet['students'][2]['courses'][] = ['course_code' => 'SYN03', 'subgroup' => '2', 'marks' => [10, 11, 12]];
+        $this->api('sync', $packet)->assertOk()->assertJsonPath('status', 'preview');
+        $this->publish()->assertOk();
+        $this->assertSame(3, $this->class->rows('achievement_progress')->where('student_id', $id)->where('badge_no', 2)->value('peak_value'));
+        $input['sync_version'] = $this->class->term()->sync_version;
+        $this->admin('students/'.$id.'/pending/'.$ids['SYN03'], $input, null, 'PUT')->assertStatus(409);
+        Http::assertNothingSent();
+    }
+
     public function test_release_story_from_grades_to_next_exchange(): void
     {
         $this->prepare();

@@ -39,7 +39,7 @@ const { readHuman, collectClass, prepareSync } = vm.runInNewContext(
 );
 (async () => {
   let reads = 0;
-  const report = await collectClass({ auto: true, signal: { aborted: false }, update() {}, wait() {},
+  const report = await collectClass({ context, auto: true, signal: { aborted: false }, update() {}, wait() {},
     send(request) {
       if (request.mode === 'read') reads++;
       return readHuman(request);

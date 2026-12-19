@@ -16,6 +16,7 @@
         <input type="file" name="file" aria-label="Знімок HUMAN" accept=".json" required>
         <button class="btn btn-primary">Синхронізувати з JSON</button>
     </form>
+    <p>Коли в учня вперше з’явиться тематична оцінка з курсу класу, Stars додасть курс і підгрупу під час повної звірки.</p>
     <p>Після першої публікації повний знімок автоматично зарахує додатну різницю.</p>
     <details><summary>Курси й усі їхні підгрупи</summary>
         @foreach($courses as $course)
@@ -35,6 +36,14 @@
         <h2 class="text-lg font-bold">Знімок №{{ $run->id }} · {{ ['preview'=>'попередній перегляд','review'=>'потрібна звірка','applied'=>'опрацьовано','superseded'=>'замінено'][$run->status] }}</h2>
         <p>UUID <code>{{ $run->run_uuid }}</code> · список {{ $run->roster_version }} · курси {{ $run->config_version }} · версія знімка {{ $summary['sync_version'] }}</p>
         <p>{{ $summary['reason'] ?? '' }} Оцінок · {{ $summary['numeric'] }}. Розраховано · {{ $summary['total'] }} ⭐. На перевірці · {{ $summary['review_count'] }}.</p>
+        @if(!empty($summary['added_courses']))
+            <details open>
+                <summary>Додані курси учнів · {{ count($summary['added_courses']) }}</summary>
+                @foreach($summary['added_courses'] as $link)
+                    <p>{{ $students[$link['student_id']]->full_name ?? 'Неактивний учень' }} · {{ $link['title'] }} · {{ $link['course_code'] }}@if($link['subgroup'] !== '') · підгрупа {{ $link['subgroup'] }}@endif</p>
+                @endforeach
+            </details>
+        @endif
         @if(count($preview) && count($preview) === $students->count())
             <p>База {{ $preview->sum('base_points') }} · прогрес {{ $preview->sum('progress_points') }} · серії {{ $preview->sum('streak_points') }}</p>
         @endif

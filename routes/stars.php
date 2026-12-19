@@ -21,6 +21,7 @@ Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(functio
             Route::match(['post', 'delete'], 'sync-token', 'token')->name('token');
             Route::post('students/import', 'import')->name('import');
             Route::post('students/{student}/rebind', 'rebind')->whereNumber('student')->name('rebind');
+            Route::put('students/{student}/pending/{course}', 'changePending')->whereNumber(['student', 'course'])->name('pending');
             Route::post('human/file', 'file')->name('file');
             Route::put('human/courses/{course}', 'toggle')->whereNumber('course')->name('toggle');
             Route::post('human/runs/{run}/publish', 'publish')->whereNumber('run')->name('publish');

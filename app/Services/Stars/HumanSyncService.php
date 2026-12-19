@@ -23,7 +23,11 @@ final class HumanSyncService
                 && $term->sync_version === $data['base_version'], 409);
             $period = $term->published_at ? SemesterService::current($class, true) : null;
             $students = $class->activeStudents()->orderBy('id')->lockForUpdate()->get();
-            $roster = HumanSnapshot::roster($class, $term->id);
+            [$roster, $pending, $disabled] = HumanSnapshot::assignments($class, $term->id);
+            $additions = HumanSnapshot::additions($data['students'], $roster, $pending, $disabled);
+            foreach ($additions as $studentId => $extra) {
+                $roster[$studentId] = ($roster[$studentId] ?? []) + $extra;
+            }
             $problem = HumanSnapshot::check($data['students'], $roster, $students->pluck('id')->all());
             $base = $class->fields() + ['term_id' => $term->id];
             $runs = $class->rows('human_runs')->where('term_id', $term->id);
@@ -50,7 +54,12 @@ final class HumanSyncService
                 if (! $period) {
                     (clone $runs)->where('status', 'preview')->update(['status' => 'superseded', 'updated_at' => StarsClock::now()]);
                 }
-                $changed = false;
+                // Class lock, roster writes, new revisions and credits share the same transaction.
+                // sync_version protects the expanded snapshot without invalidating unrelated pending decisions.
+                if ($additions) {
+                    $summary['added_courses'] = $this->attach($class, $term->id, $additions, $pending);
+                }
+                $changed = (bool) $additions;
                 foreach ($students as $student) {
                     $changed = $this->revise($class, $term, $period, $student, $run, $action,
                         $data['students'][$student->id], $roster[$student->id], $summary) || $changed;
@@ -66,6 +75,33 @@ final class HumanSyncService
 
             return $summary;
         });
+    }
+
+    private function attach(SchoolClass $class, int $term, array $additions, array $pending): array
+    {
+        $base = $class->fields() + ['term_id' => $term];
+        $links = $changes = [];
+        foreach ($additions as $student => $courses) {
+            foreach ($courses as $code => $course) {
+                if (isset($pending[$student][$code])) {
+                    $updated = $class->rows('human_roster')->where('term_id', $term)->where('student_id', $student)
+                        ->where('course_id', $course['course_id'])->where('subgroup', $course['subgroup'])
+                        ->where('is_expected', 0)->update(['is_expected' => 1, 'updated_at' => StarsClock::now()]);
+                    abort_unless($updated === 1, 409);
+                } else {
+                    $links[] = $base + [
+                        'student_id' => $student, 'course_id' => $course['course_id'], 'subgroup' => $course['subgroup'],
+                    ];
+                }
+                $changes[] = ['student_id' => $student, 'course_code' => $course['course_code'],
+                    'title' => $course['title'], 'subgroup' => $course['subgroup']];
+            }
+        }
+        foreach (array_chunk($links, 100) as $chunk) {
+            $class->rows('human_roster')->insert($chunk);
+        }
+
+        return $changes;
     }
 
     private function revise(SchoolClass $class, object $term, ?object $period, object $student, int $run, int $action,
@@ -191,6 +227,37 @@ final class HumanSyncService
             }
 
             return compact('revision', 'decision') + ['sync_version' => $this->advance($class, $term)];
+        });
+    }
+
+    public function changePending(Request $request, int $student, int $course): array
+    {
+        $data = $request->validate([
+            'term_id' => 'required|integer', 'sync_version' => 'required|integer',
+            'choice' => 'required|string|max:96', 'confirmed' => 'accepted',
+        ]);
+
+        return Actions::run($request, 'human.pending', [$student, $course, $data], function ($class) use ($student, $course, $data) {
+            $term = $class->term();
+            abort_unless($term->id === (int) $data['term_id'] && $term->sync_version === (int) $data['sync_version'], 409);
+            abort_unless($class->activeStudents()->where('id', $student)->exists(), 404);
+            [, $waiting] = HumanSnapshot::assignments($class, $term->id);
+            $old = collect($waiting[$student] ?? [])->firstWhere('course_id', $course) ?? abort(409);
+            $target = $old['choices'][$data['choice']] ?? abort(422);
+            $updated = $class->rows('human_roster')->where('term_id', $term->id)->where('student_id', $student)
+                ->where('course_id', $course)->where('is_expected', 0)->update([
+                    'course_id' => $target['course_id'], 'subgroup' => $target['subgroup'], 'updated_at' => StarsClock::now(),
+                ]);
+            abort_unless($updated === 1, 409);
+            if (! $term->published_at) {
+                foreach (['human_runs', 'human_revisions'] as $table) {
+                    $class->rows($table)->where('term_id', $term->id)->where('status', 'preview')
+                        ->update(['status' => 'superseded', 'updated_at' => StarsClock::now()]);
+                }
+            }
+
+            return ['student' => $student, 'before' => $course, 'after' => $target['course_id'],
+                'subgroup' => $target['subgroup'], 'sync_version' => $this->advance($class, $term)];
         });
     }
 

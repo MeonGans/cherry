@@ -75,36 +75,108 @@ final class HumanSnapshot
         return $data;
     }
 
-    public static function roster(SchoolClass $class, int $term): array
+    public static function assignments(SchoolClass $class, int $term): array
     {
-        $courses = $class->rows('human_courses')->where('term_id', $term)->where('is_enabled', 1)->get()->keyBy('id');
-        $map = [];
-        foreach ($class->rows('human_roster')->where('term_id', $term)->where('is_expected', 1)->get() as $row) {
+        $courses = $class->rows('human_courses')->where('term_id', $term)->get()->keyBy('id');
+        $map = $pending = $disabled = [];
+        foreach ($class->rows('human_roster')->where('term_id', $term)->get() as $row) {
             if ($course = $courses->get($row->course_id)) {
-                $map[$row->student_id][$course->course_code] = [
+                $entry = [
                     'course_code' => $course->course_code, 'subgroup' => $row->subgroup, 'course_id' => $course->id,
                     'title' => $course->title, 'subject_key' => $course->subject_key,
                 ];
+                if (! $course->is_enabled) {
+                    $disabled[$row->student_id][self::subject($course->subject_key)] = true;
+                } elseif ($row->is_expected) {
+                    $map[$row->student_id][$course->course_code] = $entry;
+                } else {
+                    $pending[$row->student_id][$course->course_code] = $entry;
+                }
             }
         }
 
-        return $map;
+        // An unconfirmed assignment can only be corrected to an existing group of this subject.
+        $groups = [];
+        foreach ($map as $assigned) {
+            foreach ($assigned as $item) {
+                $groups[self::subject($item['subject_key'])][$item['course_id'].'-'.$item['subgroup']] = $item;
+            }
+        }
+        foreach ($pending as $student => $list) {
+            foreach ($list as $code => $item) {
+                $choices = $groups[self::subject($item['subject_key'])] ?? [];
+                unset($choices[$item['course_id'].'-'.$item['subgroup']]);
+                $pending[$student][$code]['choices'] = $choices;
+            }
+        }
+
+        return [$map, $pending, $disabled];
     }
 
     public static function context(SchoolClass $class): array
     {
         $term = $class->term();
-        $map = self::roster($class, $term->id);
+        [$map, $pending] = self::assignments($class, $term->id);
+        $pairs = fn ($list) => array_values(array_map(fn ($c) => array_intersect_key($c, array_flip(['course_code', 'subgroup'])), $list));
         $students = [];
         foreach ($class->activeStudents()->orderBy('id')->get() as $student) {
             $students[] = ['student_id' => $student->id, 'full_name' => $student->full_name,
-                'courses' => array_values(array_map(fn ($c) => array_intersect_key($c, array_flip(['course_code', 'subgroup'])), $map[$student->id] ?? []))];
+                'courses' => $pairs($map[$student->id] ?? []),
+                'pending_courses' => array_values(array_map(fn ($c) => [
+                    'course_code' => $c['course_code'], 'subgroup' => $c['subgroup'],
+                    'other_codes' => array_values(array_diff(array_column($c['choices'], 'course_code'), [$c['course_code']])),
+                ], $pending[$student->id] ?? []))];
         }
 
         return ['schema' => 1, 'class_id' => $class->class_id, 'year_start' => $term->year_start, 'term_no' => $term->term_no,
             'roster_version' => $class->roster_version, 'config_version' => $term->config_version,
             'sync_version' => $term->sync_version, 'students' => $students,
             'disabled_courses' => $class->rows('human_courses')->where('term_id', $term->id)->where('is_enabled', 0)->pluck('course_code')];
+    }
+
+    // The importer uses unique keys for separate HUMAN groups of the same subject.
+    public static function subject(string $key): string
+    {
+        return preg_replace('/_group[0-9]+$/iD', '', mb_strtolower($key));
+    }
+
+    // Propose additions in memory. Never learn a code/subgroup from the incoming packet itself.
+    public static function additions(array $rows, array $roster, array $pending, array $disabled): array
+    {
+        $known = [];
+        foreach ($roster as $courses) {
+            foreach ($courses as $course) {
+                $known[$course['course_code']][$course['subgroup']] = $course;
+            }
+        }
+
+        $added = [];
+        foreach ($rows as $student => $courses) {
+            $existing = $roster[$student] ?? [];
+            $extra = array_diff_key($courses, $existing);
+            if (! $extra) {
+                continue;
+            }
+            $subjects = $disabled[$student] ?? [];
+            foreach ($existing as $course) {
+                $subjects[self::subject($course['subject_key'])] = true;
+            }
+            foreach ($pending[$student] ?? [] as $course) {
+                $subjects[self::subject($course['subject_key'])] = $course['course_code'];
+            }
+            foreach ($extra as $code => $incoming) {
+                $course = $pending[$student][$code] ?? $known[$code][$incoming['subgroup']] ?? abort(422);
+                abort_unless($course['subgroup'] === $incoming['subgroup'], 422);
+                $subject = self::subject($course['subject_key']);
+                abort_if(isset($subjects[$subject]) && $subjects[$subject] !== $incoming['course_code'], 422);
+                abort_if(! array_filter($incoming['marks'], fn ($mark) => $mark !== null), 422);
+                $subjects[$subject] = true;
+                unset($course['choices']);
+                $added[$student][$code] = $course;
+            }
+        }
+
+        return $added;
     }
 
     public static function check(array $rows, array $roster, array $ids): ?string

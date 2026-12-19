@@ -61,7 +61,7 @@ final class Progress
     private function grades(): void
     {
         $terms = [];
-        $subjects = config('stars.progress.subjects');
+        $subjects = array_map(HumanSnapshot::subject(...), config('stars.progress.subjects'));
         foreach ($this->source('human_revisions')->where('status', 'confirmed')->orderBy('decision_action_id')->orderBy('id')->get() as $row) {
             $snapshot = json_decode($row->breakdown_json, true, flags: JSON_THROW_ON_ERROR);
             $terms[$snapshot['year_start'] * 10 + $snapshot['term_no']] = $snapshot;
@@ -71,7 +71,7 @@ final class Progress
             foreach ($terms as $term) {
                 $progress += $term['progress'];
                 foreach ($term['subjects'] as $subject) {
-                    $key = $subject['subject_key'];
+                    $key = HumanSnapshot::subject($subject['subject_key']);
                     foreach ($subject['marks'] as $mark) {
                         if (! is_int($mark)) {
                             continue;

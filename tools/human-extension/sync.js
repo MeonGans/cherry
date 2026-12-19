@@ -1,6 +1,6 @@
 'use strict';
 
-// Only exact normalized names and explicit course/subgroup assignments qualify.
+// Match exact normalized names. The server independently validates each new assignment.
 function prepareSync(context,rows) {
   const normalize=s=>s.normalize('NFC').replace(/[\u200B-\u200D\uFEFF]/g,'')
     .replace(/[‘’ʼ\x60´]/g,"'").replace(/[‐‑–—−]/g,'-').replace(/\s+/g,' ').trim().toLowerCase();
@@ -9,7 +9,8 @@ function prepareSync(context,rows) {
     throw Error('Звірте склад класу та семестр.');
   const names=new Map(context.students.map(s=>[normalize(s.full_name),s]));
   const disabled=new Set(context.disabled_courses);
-  const mapping=[];
+  const known=new Set(context.students.flatMap(s=>s.courses.map(c=>JSON.stringify([c.course_code,c.subgroup]))));
+  const mapping=[], additions=[];
   let count=0;
   const students=rows.map(row=>{
     const name=normalize(row.name);
@@ -18,14 +19,26 @@ function prepareSync(context,rows) {
     names.delete(name);
     mapping.push('№'+row.no+' · '+match.full_name+' · ID '+match.student_id);
     const expected=new Map(match.courses.map(c=>[c.course_code,c.subgroup]));
-    const courses=[];
+    const pending=new Map((match.pending_courses||[]).map(c=>[c.course_code,c.subgroup]));
+    const conflicts=new Set((match.pending_courses||[]).flatMap(c=>c.other_codes||[]));
+    const courses=[], seen=new Set();
     for (const cell of row.courses) {
       const code=cell.courseId;
       if (!code) throw Error('Немає коду курсу в рядку №'+row.no+'.');
+      if (seen.has(code)) throw Error('Повтор курсу в рядку №'+row.no+'.');
+      seen.add(code);
       if (disabled.has(code)) continue;
       const subgroup=cell.title.match(/\(\s*(\d+)\s*(?:група|підгрупа)\s*\)/iu)?.[1] || '';
-      if (courseName(cell.title)==="здоров'я, безпека та добробут" || expected.get(code)!==subgroup)
+      if (conflicts.has(code) || (pending.has(code) && pending.get(code)!==subgroup))
+        throw Error('Інша підгрупа в рядку №'+row.no+' · '+cell.title+'. Звірте підгрупи в розділі «Учні» й повторіть перевірку.');
+      if (courseName(cell.title)==="здоров'я, безпека та добробут" || (expected.has(code) && expected.get(code)!==subgroup))
         throw Error('Звірте налаштування курсу та підгрупи в рядку №'+row.no+'.');
+      if (!expected.has(code)) {
+        if (!pending.has(code) && !known.has(JSON.stringify([code,subgroup])))
+          throw Error('Невідомий курс або підгрупа в рядку №'+row.no+' · '+cell.title+' · '+code+'. Звірте з каталогом Stars.');
+        if (!cell.marks.length) continue;
+        additions.push('№'+row.no+' · '+cell.title+' · '+code);
+      }
       expected.delete(code);
       const marks=cell.marks.map(mark=>{
         if (mark==='н/а') return 'NA';
@@ -40,5 +53,5 @@ function prepareSync(context,rows) {
   });
   const packet={schema,run_uuid:crypto.randomUUID(),class_id,year_start,term_no,roster_version,config_version,
     base_version:sync_version,students};
-  return {packet,mapping,count};
+  return {packet,mapping,count,additions};
 }

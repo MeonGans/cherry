@@ -23,9 +23,9 @@ final class StarsController
         $revisions = $class->rows('human_revisions')->where('term_id', $term->id)->orderBy('student_id');
         $pending = (clone $revisions)->whereIn('status', ['pending', 'deferred']);
         if ($request->routeIs('stars.students')) {
-            $roster = HumanSnapshot::roster($class, $term->id);
+            [$roster, $waiting] = HumanSnapshot::assignments($class, $term->id);
 
-            return view('stars.admin.students', compact('class', 'students', 'roster'));
+            return view('stars.admin.students', compact('class', 'students', 'roster', 'waiting', 'term'));
         }
         if ($request->routeIs('stars.learning')) {
             $recent = (clone $runs)->limit(20)->get(['id', 'received_at', 'status']);
@@ -84,6 +84,11 @@ final class StarsController
     public function rebind(Request $request, int $student, Roster $roster)
     {
         return $this->done($request, $roster->rebind($request, $student), 'students');
+    }
+
+    public function changePending(Request $request, int $student, int $course, HumanSyncService $sync)
+    {
+        return $this->done($request, $sync->changePending($request, $student, $course), 'students');
     }
 
     public function file(Request $request, HumanSyncService $sync)

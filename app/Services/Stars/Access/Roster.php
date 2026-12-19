@@ -4,6 +4,7 @@ namespace App\Services\Stars\Access;
 
 use App\Models\Stars\SchoolClass;
 use App\Services\Stars\Actions;
+use App\Services\Stars\HumanSnapshot;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
@@ -31,7 +32,8 @@ final class Roster
             abort_unless(count($columns) === 5, 422);
             foreach ($input['students'] as $i => $record) {
                 abort_unless(is_array($record), 422, 'student:'.($i + 1));
-                $input['students'][$i] = array_map(fn ($key) => $record[$key] ?? null, $columns);
+                $input['students'][$i] = array_map(fn ($key) => $record[$key] ?? null, $columns)
+                    + array_intersect_key($record, ['pending_courses' => true]);
             }
         }
         $validator = Validator::make(['file' => $input], [
@@ -43,11 +45,12 @@ final class Roster
             'file.courses.*.title' => 'required|string|max:160',
             'file.courses.*.is_enabled' => 'required|boolean',
             'file.students' => 'required|array|min:1|max:100',
-            'file.students.*' => 'required|array:full_name,display_name,public_alias,activation_code,courses',
+            'file.students.*' => 'required|array:full_name,display_name,public_alias,activation_code,courses,pending_courses',
             'file.students.*.public_alias' => 'sometimes|required|string|max:80|distinct:ignore_case',
             'file.students.*.full_name' => 'required|string|max:190',
             'file.students.*.display_name' => 'required|string|max:80',
             'file.students.*.activation_code' => 'required|string|max:128|distinct:strict',
+            'file.students.*.pending_courses' => 'sometimes|array|max:80',
             'file.students.*.courses' => 'required|array|min:1|max:80',
         ]);
         if ($validator->fails()) {
@@ -79,11 +82,20 @@ final class Roster
             $aliases[$alias] = true;
             $names[$name] = true;
             $enabled = false;
+            $subjects = [];
             foreach ($s['courses'] as $code => $group) {
                 abort_unless($courses->has($code) && is_string($group) && mb_strlen($group) <= 64, 422, $error);
                 $enabled = $enabled || $courses[$code]['is_enabled'];
+                $subjects[HumanSnapshot::subject($courses[$code]['subject_key'])] = true;
             }
             abort_unless($enabled, 422, $error);
+            foreach ($s['pending_courses'] ?? [] as $code => $group) {
+                abort_unless($courses->has($code) && $courses[$code]['is_enabled']
+                    && is_string($group) && mb_strlen($group) <= 64, 422, $error);
+                $subject = HumanSnapshot::subject($courses[$code]['subject_key']);
+                abort_if(isset($subjects[$subject]), 422, $error);
+                $subjects[$subject] = true;
+            }
             $s['digest'] = bin2hex(self::digest($s['activation_code']));
             unset($s['activation_code']);
             $rows[] = $s;
@@ -97,6 +109,7 @@ final class Roster
 
                 return ['proof' => $proof, 'students' => array_map(fn ($s) => [
                     $s['full_name'], $s['display_name'], $s['public_alias'], count($s['courses']),
+                    ...array_map(fn ($code) => 'Очікує оцінки · '.$courses[$code]['title'], array_keys($s['pending_courses'] ?? [])),
                 ], $rows)];
             }
             abort_unless(is_string($request->input('proof')) && hash_equals($proof, $request->input('proof')), 409);
@@ -121,8 +134,9 @@ final class Roster
                 $class->rows('memberships')->insert($student + ['joined_at' => now('UTC')]);
                 $class->rows('activation_codes')->insert($student + ['code_digest' => hex2bin($row['digest'])]);
                 $roster = [];
-                foreach ($row['courses'] as $code => $subgroup) {
-                    $roster[] = $student + ['term_id' => $term->id, 'course_id' => $ids[$code], 'subgroup' => $subgroup];
+                foreach ($row['courses'] + ($row['pending_courses'] ?? []) as $code => $subgroup) {
+                    $roster[] = $student + ['term_id' => $term->id, 'course_id' => $ids[$code], 'subgroup' => $subgroup,
+                        'is_expected' => (int) isset($row['courses'][$code])];
                 }
                 $class->rows('human_roster')->insert($roster);
             }

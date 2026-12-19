@@ -9,6 +9,7 @@
             <p>У файлі JSON до 2 МБ потрібні два масиви.</p>
             <p><b>courses</b> · для кожного курсу вкажіть код HUMAN <code>course_code</code> рядком, унікальний ключ предмета <code>subject_key</code>, назву <code>title</code> і стан <code>is_enabled</code> (true або false). Для «Здоров’я, безпека та добробут» оберіть false.</p>
             <p><b>students</b> · {{ config('stars.expected_students') }} учнів без СФН. Збережіть коди як текст із початковими нулями й регістром. В об’єкті курсів ключем є код курсу, значенням є номер підгрупи рядком або порожній рядок. Включіть вимкнені курси, які вивчає учень.</p>
+            <p>Курси без першої тематичної оцінки можна записати окремо у <code>pending_courses</code> в тому самому форматі. Поки HUMAN їх не показує, звірка працює без них.</p>
         </details>
         <label>JSON з курсами, складом підгруп і підготовленими кодами
             <input class="form-input" type="file" name="file" required accept=".json">
@@ -79,7 +80,27 @@
                 <p>На проєкторі · {{ $s->public_alias }}</p>
                 <a href="{{ route('stars.ledger', ['student' => $s->id]) }}">Історія операцій →</a>
             </details></td>
-                <td><details><summary>{{ count($roster[$s->id] ?? []) }} курсів</summary>
+                <td><details><summary>{{ count($roster[$s->id] ?? []) }} активних курсів @if(!empty($waiting[$s->id])) · очікують оцінки {{ count($waiting[$s->id]) }}@endif</summary>
+                    @foreach($waiting[$s->id] ?? [] as $item)
+                        <p>Очікує оцінки · {{ $item['title'] }} · {{ $item['course_code'] }} · підгрупа {{ $item['subgroup'] ?: '—' }}</p>
+                        @if($item['choices'])
+                            <form method="post" class="space-y-2" action="{{ route('stars.pending', [$s->id, $item['course_id']]) }}">
+                                @include('stars.admin.key')
+                                @method('PUT')
+                                <input type="hidden" name="term_id" value="{{ $term->id }}">
+                                <input type="hidden" name="sync_version" value="{{ $term->sync_version }}">
+                                <select class="form-select" name="choice" aria-label="Інша підгрупа" required>
+                                    <option value="">Виберіть іншу підгрупу</option>
+                                    @foreach($item['choices'] as $key => $target)
+                                        <option value="{{ $key }}">{{ $target['title'] }} · {{ $target['course_code'] }} · підгрупа {{ $target['subgroup'] ?: '—' }}</option>
+                                    @endforeach
+                                </select>
+                                <label><input type="checkbox" name="confirmed" value="1" required> Звірено з HUMAN</label>
+                                <button class="btn btn-outline-primary">Змінити підгрупу до першої оцінки</button>
+                                <p>Після зміни повторіть звірку HUMAN.</p>
+                            </form>
+                        @endif
+                    @endforeach
                     @foreach($roster[$s->id] ?? [] as $item)<p>{{ $item['title'] }} {{ $item['subgroup'] }}</p>@endforeach
                 </details></td>
                 <td><details><summary><span class="badge {{ $s->activated_at ? 'ok' : 'wait' }}">{{ $s->activated_at ? 'Активовано' : 'Очікує' }}</span></summary>

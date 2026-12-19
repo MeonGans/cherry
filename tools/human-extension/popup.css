@@ -55,3 +55,4 @@ footer{text-align:center;margin-top:12px;color:var(--muted);font-size:12px}
 #connection button, #connection input, #result {margin-top:8px}
 #mapping {white-space:pre-wrap;max-height:160px;overflow:auto;font:inherit}
 #connection button:disabled {opacity:.6;cursor:wait}
+#packet { white-space: pre-line; }
