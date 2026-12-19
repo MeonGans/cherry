@@ -20,7 +20,7 @@ config(['database.default' => 'race', 'database.connections.race' => [
     'driver' => 'mysql', 'host' => '127.0.0.1', 'port' => 33761, 'database' => 'stars_isolated',
     'username' => 'root', 'password' => getenv('STARS_TEST_PASSWORD'), 'charset' => 'utf8mb4',
     'collation' => 'utf8mb4_unicode_ci', 'prefix' => '', 'strict' => true,
-], 'stars.bot' => '7g', 'stars.teacher' => 1, 'stars.outbound' => false, 'cache.default' => 'array']);
+], 'stars.bot' => '7g', 'stars.teacher' => 1, 'stars.students' => true, 'stars.outbound' => false, 'cache.default' => 'array']);
 Http::preventStrayRequests();
 if (isset($argv[1])) {
     [$key, $code] = json_decode(stream_get_contents(STDIN), true, flags: JSON_THROW_ON_ERROR);

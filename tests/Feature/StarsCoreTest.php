@@ -227,6 +227,146 @@ class StarsCoreTest extends TestCase
         }
     }
 
+    public function test_release_file_preview_and_closed_bot_replay(): void
+    {
+        config(['stars.students' => false]);
+        $this->withSession(['admin_logged_in' => true])->get(self::ROOT.'admin/students')->assertOk()->assertSee('Перевірити список');
+        $data = $this->roster(30, 15);
+        foreach ($data['students'] as $i => &$row) {
+            $row['alias'] = 'Test '.($i + 1);
+        }
+        unset($row);
+        $columns = ['full_name' => 'full_name', 'display_name' => 'display_name', 'public_alias' => 'alias',
+            'activation_code' => 'activation_code', 'courses' => 'courses'];
+        $key = (string) Str::uuid();
+        $upload = fn ($input, $params = ['preview' => 1]) => $this->post(self::ROOT.'admin/students/import', $params + [
+            'file' => \Illuminate\Http\UploadedFile::fake()->createWithContent('test.json', json_encode($input)),
+            'columns' => $columns, 'action_key' => $key,
+        ], ['Accept' => 'application/json']);
+        $bad = $data;
+        array_pop($bad['students']);
+        $upload($bad)->assertUnprocessable();
+        foreach (['full_name', 'activation_code', 'alias'] as $column) {
+            $bad = $data;
+            $bad['students'][2][$column] = $data['students'][0][$column];
+            $upload($bad)->assertUnprocessable()->assertJsonPath('message', fn ($text) => str_contains($text, '№'))->assertDontSee($this->codes[1]);
+        }
+        $proof = $upload($data)->assertOk()->assertJsonCount(30, 'students')->assertDontSee($this->codes[1])->json('proof');
+        $changed = $data;
+        $changed['students'][0]['activation_code'] .= 'x';
+        $upload($changed, compact('proof'))->assertConflict();
+        $this->assertSame(0, $this->class->rows('students')->count());
+        $upload($data, compact('proof'))->assertOk()->assertJsonPath('imported', 30);
+        $upload($data, compact('proof'))->assertOk();
+        $this->assertSame(30, $this->class->rows('activation_codes')->count());
+        $this->assertSame('Test 1', $this->class->activeStudents()->orderBy('id')->value('public_alias'));
+        $this->postJson(self::ROOT.'bot/7g/webhook')->assertUnauthorized();
+        $this->webhook(1, 101, $this->codes[1])->assertOk();
+        config(['stars.students' => true]);
+        $this->webhook(1, 101, $this->codes[1])->assertOk();
+        $this->assertSame(0, $this->class->activeStudents()->whereNotNull('telegram_id')->count());
+        $this->webhook(2, 101, $this->codes[1])->assertOk();
+        $this->webhook(3, 102, $this->codes[2])->assertOk();
+        $this->assertSame(2, $this->class->activeStudents()->whereNotNull('telegram_id')->count());
+        Http::assertNothingSent();
+    }
+
+    public function test_release_extension_reader_packet_with_sanctum(): void
+    {
+        config(['stars.students' => false]);
+        $data = $this->roster(30, 15);
+        foreach ($data['courses'] as $i => &$course) {
+            $codes[$course['course_code']] = $course['course_code'] = (string) (101 + $i);
+        }
+        unset($course);
+        foreach ($data['students'] as $i => &$student) {
+            $student['full_name'] = 'Synthetic Student '.($i + 1);
+            $student['courses'] = array_fill_keys(array_values(array_intersect_key($codes, $student['courses'])), '');
+        }
+        unset($student);
+        $this->admin('students/import', $data)->assertOk();
+        $this->pat = $this->admin('sync-token')->assertOk()->json('token');
+        $reader = new \Symfony\Component\Process\Process(['node', base_path('tests/stars-extension-packet.cjs')]);
+        $reader->setInput(json_encode($this->context(), JSON_THROW_ON_ERROR))->mustRun();
+        $packet = json_decode($reader->getOutput(), true, flags: JSON_THROW_ON_ERROR);
+        $response = $this->api('sync', $packet)->assertOk()->assertJsonPath('total', 3573)->json();
+        $this->api('sync', $packet)->assertExactJson($response);
+        $this->verifySnapshot($packet['run_uuid'], false);
+        $this->admin('sync-token', [], null, 'DELETE')->assertOk();
+        $this->api('sync', $packet)->assertUnauthorized();
+        $this->publish()->assertOk();
+        $this->verifySnapshot($packet['run_uuid'], true);
+        Http::assertNothingSent();
+    }
+
+    public function test_release_story_from_grades_to_next_exchange(): void
+    {
+        $this->prepare();
+        $this->send([...array_fill(0, 14, 12), 9, 1])->assertJsonPath('total', 150);
+        $this->get(self::ROOT.'admin/learning')->assertOk()->assertSee($this->class->rows('human_runs')->value('run_uuid'))->assertSee('База 145');
+        $this->publish()->assertOk();
+        $rows = fn ($name) => $this->class->rows($name);
+        $check = function ($balance, $limit, $earned) use ($rows) {
+            $student = $this->class->activeStudents()->sole();
+            $period = \App\Services\Stars\SemesterService::current($this->class);
+            $this->assertSame([$balance, $limit, $earned], [$student->balance,
+                (int) $rows('transactions')->where('limit_semester_id', $period->id)->sum('limit_delta'), $student->total_earned_stars]);
+            $this->checkTotals();
+        };
+        $check(150, 150, 150);
+        $event = $rows('wheel_events')->value('id');
+        $exchange = $rows('exchanges')->value('id');
+        $wheel = "wheel/events/$event";
+        $this->admin("$wheel/exchange", ['name' => 'Alpha', 'opens_at' => '2026-12-21T10:00', 'closes_at' => '2026-12-21T16:00',
+            'wheel_starts_at' => '2026-12-21T16:00', 'ticket_price' => 30, 'version' => 1, 'status' => 'scheduled'], null, 'PUT')->assertOk();
+        $items = $rows('items')->where('channel', 'wheel')->pluck('id')->all();
+        foreach ([['kind' => 'chest', 'items' => $items], ['kind' => 'stars', 'stars_amount' => 50]] as $stock) {
+            $this->admin("$wheel/prizes", $stock + ['quantity' => 1], null, 'PUT')->assertOk();
+        }
+        $frame = $rows('items')->where('sku', 'forest/frame/1')->value('id');
+        $this->admin('shop/discounts', ['item_id' => $frame, 'percent' => 20,
+            'start' => '2026-12-21T10:00', 'end' => '2026-12-21T16:00'])->assertOk();
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-21 13:59:59 UTC'));
+        $this->webhook(1, 101, $this->codes[1])->assertOk();
+        $token = $this->postJson(self::ROOT.'mini/session', ['initData' => $this->signed(101)])->assertOk()->json('token');
+        $mini = fn ($path, $data = null) => $this->json($data === null ? 'GET' : 'POST', self::ROOT.'mini/'.$path, $data ?? [],
+            ['Authorization' => 'Bearer '.$token, 'Idempotency-Key' => (string) Str::uuid()]);
+        $item = collect($mini('profile')->assertOk()->json('items'))->firstWhere('item_id', $frame);
+        $order = $mini('shop', ['items' => [['item_id' => $frame, 'quote' => $item['quote']]], 'total' => 12, 'balance' => 150])
+            ->assertOk()->json('transaction_id');
+        $check(138, 150, 150);
+        $this->admin("shop/orders/$order/refund", ['lines' => [$rows('order_lines')->sole()->id], 'total' => 12, 'confirmed' => 1])->assertOk();
+        $check(150, 150, 150);
+        $mini("exchanges/$exchange/tickets", ['quantity' => 4, 'ticket_price' => 30, 'version' => 2])->assertOk();
+        $check(30, 30, 150);
+        $this->travel(1)->second();
+        $mini('me')->assertOk()->assertJsonPath('available', 0);
+        $check(30, 0, 150);
+        $this->admin("$wheel/start")->assertOk();
+        // One of each kind in the isolated pool. Both orders give the same totals.
+        for ($i = 0; $i < 4; $i++) {
+            $ticket = ['ticket_id' => $rows('tickets')->where('status', 'current')->sole()->id];
+            if ($i < 2) {
+                $spin = $this->admin("$wheel/spin", $ticket)->assertOk()->json('spin_id');
+                $this->admin("$wheel/shown", $ticket)->assertOk();
+                $this->admin("wheel/spins/$spin/claim")->assertOk();
+            } else {
+                $this->admin("$wheel/skip", $ticket)->assertOk();
+            }
+        }
+        $this->assertSame(1, $rows('inventory')->whereIn('item_id', $items)->count());
+        $check(80, 50, 200);
+        $preview = $this->admin("$wheel/preview", [], null, 'GET')->assertOk()->assertJsonPath('total', 60)->json();
+        $this->admin("$wheel/finish", $preview + ['confirmed' => 1])->assertOk();
+        $check(140, 110, 200);
+        $mini('me')->assertJsonPath('available', 0);
+        $next = $this->admin('wheel/events', ['semester_id' => $rows('exchanges')->value('next_semester_id'), 'name' => 'Next'])->assertOk()->json('event_id');
+        $this->admin("wheel/events/$next/exchange", ['name' => 'Next', 'opens_at' => '2026-12-21T16:00',
+            'closes_at' => '2026-12-22T16:00', 'ticket_price' => 30, 'version' => 0, 'status' => 'scheduled'], null, 'PUT')->assertOk();
+        $mini('tickets')->assertOk()->assertJsonPath('offer.available', 3);
+        Http::assertNothingSent();
+    }
+
     public function test_progress_replay_and_combined_first_activation(): void
     {
         config(['stars.progress.subjects.5' => 'SYN01']);
@@ -498,7 +638,10 @@ class StarsCoreTest extends TestCase
         for ($i = 1; $i <= 5; $i++) {
             $this->webhook($i, 202, 'incorrect')->assertOk();
         }
-        $this->webhook(6, 202, 'incorrect')->assertStatus(429);
+        $this->webhook(6, 202, $this->codes[1])->assertStatus(429);
+        $this->travel(61)->seconds();
+        $this->webhook(6, 202, $this->codes[1])->assertOk();
+        $this->assertNull($this->class->activeStudents()->sole()->telegram_id);
         $this->webhook(7, 101, $this->codes[1])->assertOk();
         $token = $this->postJson(self::ROOT.'mini/session', ['initData' => $this->signed(101)])->assertOk()->json('token');
         $this->travel(61)->minutes();
@@ -549,6 +692,9 @@ class StarsCoreTest extends TestCase
         $this->send([10, 11, 12]);
         $run = $this->class->rows('human_runs')->sole();
         $url = "human/runs/$run->id/publish";
+        $this->class->rows('students')->update(['balance' => 1]);
+        $this->admin($url, [], 'publish')->assertConflict();
+        $this->class->rows('students')->update(['balance' => 0]);
         $writes = 0;
         DB::listen(function ($query) use (&$writes) {
             if (str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'stars_notices') && ++$writes === 2) {

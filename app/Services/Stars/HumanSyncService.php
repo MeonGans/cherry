@@ -152,6 +152,10 @@ final class HumanSyncService
             $students = $class->activeStudents()->orderBy('id')->lockForUpdate()->get();
             $rows = $class->rows('human_revisions')->where('run_id', $run)->where('status', 'preview')->get()->keyBy('student_id');
             abort_if($rows->count() !== config('stars.expected_students') || $rows->count() !== $students->count(), 409);
+            if (! $class->rows('human_terms')->whereNotNull('published_at')->exists()) {
+                abort_if($class->rows('transactions')->exists()
+                    || $students->contains(fn ($student) => $student->balance !== 0 || $student->total_earned_stars !== 0), 409);
+            }
             foreach ($students as $student) {
                 abort_unless($rows->has($student->id), 409);
                 $this->confirm($class, $period, $student, $action, $rows[$student->id]);

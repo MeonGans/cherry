@@ -19,10 +19,8 @@ final class Module
             abort(403);
         }
         $mini = $request->is('stars/app', 'stars/mini/*');
-        if ($mini || $request->is('stars/bot/*')) {
-            abort_unless(config('stars.students'), 404);
-        }
         if ($mini) {
+            abort_unless(config('stars.students'), 404);
             \App\Services\Stars\GameWeek::ensure();
         }
         $response = $mini && StarsClock::resume() ? null : $next($request);

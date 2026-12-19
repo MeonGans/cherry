@@ -13,6 +13,7 @@ return [
     'teacher' => (int) env('STARS_TEACHER_ID', 1),
     'expected_students' => 30,
     'bot' => env('STARS_BOT_KEY', '7g'),
+    'username' => env('STARS_BOT_USERNAME'),
     'token' => env('STARS_BOT_TOKEN'),
     'webhook' => env('STARS_WEBHOOK_SECRET'),
     'activation' => env('STARS_ACTIVATION_KEY'),

@@ -26,26 +26,76 @@
         </section>
     @elseif(request()->routeIs('stars.students'))
         @if($students->isEmpty())
-            <form class="panel space-y-3" method="post" enctype="multipart/form-data" action="{{ route('stars.import') }}">
+            <form id="roster" class="panel space-y-3" method="post" enctype="multipart/form-data" action="{{ route('stars.import') }}">
                 @include('stars.admin.key')
                 <h1 class="text-xl font-bold">Початковий список класу</h1>
                 <details>
                     <summary>Як підготувати файл</summary>
                     <p>У файлі JSON до 2 МБ потрібні два масиви.</p>
                     <p><b>courses</b> · для кожного курсу вкажіть код HUMAN <code>course_code</code> рядком, унікальний ключ предмета <code>subject_key</code>, назву <code>title</code> і стан <code>is_enabled</code> (true або false). Для «Здоров’я, безпека та добробут» оберіть false.</p>
-                    <p><b>students</b> · {{ config('stars.expected_students') }} учнів без СФН. Вкажіть <code>full_name</code> як у HUMAN, <code>display_name</code>, <code>activation_code</code> рядком зі збереженням початкових нулів і об’єкт <code>courses</code>. У ньому ключем є код курсу, значенням є номер підгрупи рядком або порожній рядок. Включіть вимкнені курси, які вивчає учень.</p>
+                    <p><b>students</b> · {{ config('stars.expected_students') }} учнів без СФН. Збережіть коди як текст із початковими нулями й регістром. В об’єкті курсів ключем є код курсу, значенням є номер підгрупи рядком або порожній рядок. Включіть вимкнені курси, які вивчає учень.</p>
                 </details>
                 <label>JSON з курсами, складом підгруп і підготовленими кодами
                     <input class="form-input" type="file" name="file" required accept=".json">
                 </label>
-                <p>Перевірте відповідність ПІБ та кодів у файлі. Список записується цілком після перевірки всіх рядків.</p>
-                <button class="btn btn-primary">Перевірити й імпортувати</button>
+                <fieldset class="grid gap-2 md:grid-cols-3">
+                    <legend>Назви полів у кожному записі students</legend>
+                    @foreach(['full_name'=>'ПІБ у HUMAN','display_name'=>'Ім’я для бота','public_alias'=>'Псевдонім для проєктора','activation_code'=>'Код активації','courses'=>'Курси'] as $key => $label)
+                        <label>{{ $label }}<input class="form-input" name="columns[{{ $key }}]" required maxlength="100" value="{{ $key }}"></label>
+                    @endforeach
+                </fieldset>
+                <button class="btn btn-outline-primary" type="button" id="check-roster">Перевірити список</button>
+                <p role="status" id="roster-status"></p>
+                <ol id="roster-preview"></ol>
+                <input type="hidden" name="proof">
+                <button class="btn btn-primary" disabled type="submit">Підтвердити імпорт</button>
             </form>
+            <script>
+            (() => {
+                const form = document.getElementById('roster');
+                const status = document.getElementById('roster-status');
+                const list = document.getElementById('roster-preview');
+                const submit = form.querySelector('[type=submit]');
+                let version = 0;
+                function reset() {
+                    version++;
+                    form.elements.proof.value = '';
+                    submit.disabled = true;
+                    list.replaceChildren();
+                    status.textContent = '';
+                }
+                form.addEventListener('input', reset);
+                document.getElementById('check-roster').onclick = async () => {
+                    reset();
+                    if (!form.reportValidity()) return;
+                    const check = version;
+                    const body = new FormData(form);
+                    body.set('preview', '1');
+                    status.textContent = 'Перевіряємо список…';
+                    try {
+                        const response = await fetch(form.action, {method:'POST', body, headers:{Accept:'application/json'}});
+                        const data = await response.json();
+                        if (check !== version) return;
+                        if (!response.ok) { status.textContent = data.message; return; }
+                        data.students.forEach((row, i) => {
+                            const li = document.createElement('li');
+                            li.textContent = '№' + (i+1) + ' · ' + row.join(' · ');
+                            list.append(li);
+                        });
+                        status.textContent = 'Учнів та унікальних кодів по ' + data.students.length + '. Звірте ПІБ, ім’я, псевдонім і кількість курсів з оригіналом.';
+                        form.elements.proof.value = data.proof;
+                        submit.disabled = false;
+                    } catch {
+                        if (check === version) status.textContent = 'Не вдалося перевірити файл. Оновіть сторінку й повторіть спробу.';
+                    }
+                };
+            })();
+            </script>
         @else
             <div class="panel table-responsive">
                 <table><thead><tr><th>ID · ПІБ</th><th>Курси HUMAN</th><th>Telegram</th><th>Баланс</th></tr></thead>
                 <tbody>@foreach($students as $s)
-                    <tr><td>{{ $s->id }} · {{ $s->full_name }}</td>
+                    <tr><td>{{ $s->id }} · {{ $s->full_name }} · {{ $s->public_alias }}</td>
                         <td><details><summary>{{ count($roster[$s->id] ?? []) }} курсів</summary>
                             @foreach($roster[$s->id] ?? [] as $item)<p>{{ $item['title'] }} {{ $item['subgroup'] }}</p>@endforeach
                         </details></td>
@@ -95,7 +145,11 @@
         @if($run)
             <section class="panel space-y-3">
                 <h2 class="text-lg font-bold">Знімок №{{ $run->id }} · {{ ['preview'=>'попередній перегляд','review'=>'потрібна звірка','applied'=>'опрацьовано','superseded'=>'замінено'][$run->status] }}</h2>
+                <p>UUID <code>{{ $run->run_uuid }}</code> · список {{ $run->roster_version }} · курси {{ $run->config_version }} · версія знімка {{ $summary['sync_version'] }}</p>
                 <p>{{ $summary['reason'] ?? '' }} Оцінок · {{ $summary['numeric'] }}. Розраховано · {{ $summary['total'] }} ⭐. На перевірці · {{ $summary['review_count'] }}.</p>
+                @if(count($preview) && count($preview) === $students->count())
+                    <p>База {{ $preview->sum('base_points') }} · прогрес {{ $preview->sum('progress_points') }} · серії {{ $preview->sum('streak_points') }}</p>
+                @endif
                 @foreach($preview as $row)
                     @php($detail = json_decode($row->breakdown_json, true))
                     <details>

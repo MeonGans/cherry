@@ -59,6 +59,7 @@ if (isset($argv[1])) {
             'shop' => app(Shop::class)->buy($request) ? 'shop' : 'error',
             'answer' => 'points/'.app(Fireflies::class)->play($request, $id)['points'],
             'spin' => 'spin/'.app(WheelService::class)->command($request, $id, 'spin')['spin_id'],
+            'finish' => 'refund/'.app(WheelService::class)->command($request, $id, 'finish')['total'],
         };
     } catch (HttpExceptionInterface $e) {
         echo $e->getStatusCode();
@@ -183,11 +184,28 @@ foreach ([30, 47, 31, 35] as $price) {
 
         continue;
     }
-    if ($price === 30) {
+    if ($price === 30 || $price === 47) {
         Carbon::setTestNow($close);
         app(WheelAdapter::class)->save(wheelRequest(['kind' => 'stars', 'stars_amount' => 50, 'quantity' => 1]), $event);
         app(WheelService::class)->command(wheelRequest([]), $event, 'start');
         $ticket = $class->rows('tickets')->value('id');
+        if ($price === 47) {
+            $preview = app(WheelService::class)->preview($class, $event);
+            $pair = raceWheel(['pair' => [
+                [$bot, $close->toIso8601String(), 'finish', $event, $preview + ['confirmed' => true], null],
+                [$bot, $close->toIso8601String(), 'spin', $event, ['ticket_id' => $ticket], null],
+            ]]);
+            $refunded = $pair[1] === 'refund/47';
+            checkWheel($pair[0] === '409' && ($refunded || str_starts_with($pair[1], 'spin/'))
+                && $class->rows('tickets')->value('status') === ($refunded ? 'refunded' : 'used')
+                && $class->rows('wheel_prizes')->value('remaining_qty') === (int) $refunded
+                && $class->rows('spins')->count() === (int) ! $refunded
+                && $class->rows('transactions')->whereIn('kind', ['wheel_stars', 'ticket_return'])->count() === 1
+                && $class->rows('students')->value('balance') === ($refunded ? 47 : 50), 'Spin vs finish');
+            echo "PASS spin vs finish, two waiters, one settlement ($pair[1])\n";
+
+            continue;
+        }
         $spins = raceWheel([$bot, $close->toIso8601String(), 'spin', $event, ['ticket_id' => $ticket], null]);
         checkWheel($spins[0] === $spins[1] && $spins[0] === 'spin/'.$class->rows('spins')->sole()->id
             && $class->rows('wheel_prizes')->value('remaining_qty') === 0 && $class->rows('students')->value('balance') === 50

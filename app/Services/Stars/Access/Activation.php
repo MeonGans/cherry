@@ -11,7 +11,7 @@ final class Activation
 {
     public function process(int $update, int $telegram, string $text): ?array
     {
-        return DB::transaction(function () use ($update, $telegram, $text) {
+        $result = DB::transaction(function () use ($update, $telegram, $text) {
             $class = ClassAccess::current(true);
             if ($class->rows('bot_updates')->where('update_id', $update)->exists()) {
                 return null;
@@ -20,6 +20,10 @@ final class Activation
             $class->rows('bot_updates')->insert([
                 'class_id' => $class->class_id, 'update_id' => $update, 'created_at' => $now, 'processed_at' => $now,
             ]);
+            // Acknowledge closed-window messages once. A retry must never activate a code later.
+            if (! config('stars.students')) {
+                return null;
+            }
             $student = $class->activeStudents()->where('telegram_id', $telegram)->first();
             if ($student) {
                 return [$class, $student, $text === 'Мій баланс' ? 'balance' : 'menu'];
@@ -30,7 +34,10 @@ final class Activation
             $bot = 'stars:activate:'.$class->class_id;
             $account = $bot.':'.hash('sha256', (string) $telegram);
             foreach ([$account => 5, $bot => 100] as $key => $limit) {
-                abort_if(RateLimiter::tooManyAttempts($key, $limit), 429);
+                if (RateLimiter::tooManyAttempts($key, $limit)) {
+                    // Commit update_id before replying 429 so a retry cannot bypass the limit.
+                    return false;
+                }
                 RateLimiter::hit($key, 60);
             }
             $invalid = [$class, null, 'invalid'];
@@ -52,5 +59,8 @@ final class Activation
 
             return [$class, $student, 'menu'];
         }, 3);
+        abort_if($result === false, 429);
+
+        return $result;
     }
 }

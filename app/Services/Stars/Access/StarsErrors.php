@@ -36,6 +36,9 @@ final class StarsErrors
             $code = 'wheel_empty';
             $message = 'Для цього квитка немає доступних призів. Поповніть запас або завершіть подію.';
         }
+        if ($status === 422 && $request->routeIs('stars.import') && preg_match('/^student:(\d+)$/D', $e->getMessage(), $row)) {
+            $message = "Перевірте рядок №{$row[1]}, відповідність колонок і дублікати.";
+        }
         $body = ['code' => $code, 'message' => $message, 'request_id' => (string) Str::uuid()];
         if ($request->is('stars/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
             if ($request->is('stars/admin/shop/*')) {
