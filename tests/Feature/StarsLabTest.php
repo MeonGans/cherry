@@ -2,10 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Jobs\StarsDelivery;
 use App\Services\Stars\ClassAccess;
 use App\Services\Stars\Lab\Environment;
 use App\Services\Stars\Lab\Mirror;
+use App\Services\Stars\Lab\NotificationSamples;
 use App\Services\Stars\Scheduling\Message;
+use App\Services\Stars\Scheduling\Outbox;
 use App\Services\Stars\StarsClock;
 use App\Services\Stars\TelegramClient;
 use App\Services\Stars\TelegramWebhook;
@@ -15,6 +18,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Bootstrap\LoadConfiguration;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -211,12 +215,17 @@ final class StarsLabTest extends TestCase
         $this->get(self::ROOT.'admin/lab')->assertRedirect(self::ROOT.'login');
         $this->get(self::ROOT.'login')->assertOk();
         $this->post(self::ROOT.'login', ['pin' => 'example-12345'])->assertRedirect(self::ROOT.'admin/lab');
-        $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Створити 30');
+        $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Створити 30')->assertSee('data-stars-lab')
+            ->assertSee('У робочий режим')->assertDontSee('lab#notifications');
         $this->scenario('seed')->assertSessionHas('activation');
         $class = ClassAccess::current();
         $this->assertSame(30, $class->activeStudents()->count());
         $this->get(self::ROOT.'app')->assertOk()->assertSee('/stars-test/mini/')->assertDontSee("fetch('/stars/mini/");
-        $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Стів');
+        $lab = $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Стів')->assertSee('Тестові інструменти')
+            ->assertSee('href="/stars/admin"', false);
+        foreach (['snapshots', 'notifications', 'wheel', 'fireflies', 'clock', 'events'] as $anchor) {
+            $lab->assertSee("lab#$anchor")->assertSee('id="'.$anchor.'"', false);
+        }
         foreach (['plus', 'grade', 'adjust', 'award', 'collector'] as $op) {
             $this->scenario($op);
         }
@@ -235,7 +244,8 @@ final class StarsLabTest extends TestCase
         $this->assertSame(33, $class->rows('tickets')->count());
         $this->travel(5)->seconds();
         $this->scenario('close');
-        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Почати розіграш');
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Почати розіграш')
+            ->assertSee('href="/stars/admin/wheel"', false)->assertSee('lab#notifications')->assertSee('admin/wheel/rehearsal/');
         $this->scenario('time', ['local' => '2026-12-21T16:00']);
         $this->assertSame('16:00', StarsClock::now()->setTimezone(StarsClock::kyiv())->format('H:i'));
         $this->scenario('real');
@@ -275,6 +285,136 @@ final class StarsLabTest extends TestCase
             ['X-Telegram-Bot-Api-Secret-Token' => config('stars.webhook')])->assertOk();
         $this->assertSame(0, $class->rows('bot_updates')->count());
         Http::assertNothingSent();
+    }
+
+    public function test_all_message_samples_go_to_owner_at_night_without_writes_or_queueing(): void
+    {
+        Queue::fake();
+        Http::fake(['https://api.telegram.org/bot123:fake/*' => Http::response(['ok' => true, 'result' => ['message_id' => 90]])]);
+        $this->scenario('seed');
+        $this->scenario('time', ['local' => '2026-12-19T23:20']);
+        $class = ClassAccess::current();
+        $class->rows('students')->where('id', $class->activeStudents()->min('id'))->update([
+            'telegram_id' => 12345, 'activated_at' => StarsClock::now(),
+        ]);
+        $this->scenario('plus');
+        $this->assertSame('digest', $class->rows('outbox')->sole()->kind);
+        $time = StarsClock::now();
+        config(['stars.outbound' => true]);
+        $writes = [];
+        DB::listen(function ($query) use (&$writes) {
+            if (! preg_match('/^\s*select\b/i', $query->sql)) {
+                $writes[] = $query->sql;
+            }
+        });
+        $path = self::ROOT.'admin/lab/messages';
+        $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee($path);
+        $page = $this->get($path)->assertOk()->assertSee('Приклади сповіщень')->assertSee('data:image/png;base64,')
+            ->assertDontSee('123:fake')->assertDontSee('Secret Name');
+        Http::assertNothingSent();
+        $samples = array_merge(...array_values(NotificationSamples::groups()));
+        $this->assertCount(22, $samples);
+        foreach ($samples as $key => [$title, $body]) {
+            $page->assertSee($path.'/'.$key)->assertSee($title);
+            $this->postJson($path.'/'.$key, ['chat_id' => 999, 'text' => 'injected', 'url' => 'https://invalid.example'])
+                ->assertOk()->assertJsonPath('sent', true);
+            $request = Http::recorded()->last()[0];
+            if ($key === 'welcome') {
+                $this->assertStringEndsWith('/sendPhoto', $request->url());
+                $this->assertTrue($request->hasFile('photo', file_get_contents(resource_path('stars_bot_welcome.png')), 'stars_bot_welcome.png'));
+                $fields = array_column($request->data(), 'contents', 'name');
+                $this->assertSame(TelegramClient::WELCOME, $fields['caption']);
+            } else {
+                $this->assertStringEndsWith('/sendMessage', $request->url());
+                $fields = $request->data();
+                $this->assertSame($body['text'], $fields['text']);
+                $this->assertStringNotContainsString('injected', $fields['text']);
+                if (isset($fields['reply_markup']['inline_keyboard'])) {
+                    $this->assertSame(self::ROOT.'sample', $fields['reply_markup']['inline_keyboard'][0][0]['web_app']['url']);
+                }
+            }
+            $this->assertSame('HTML', $fields['parse_mode']);
+            $this->assertSame('12345', (string) $fields['chat_id']);
+        }
+        $this->get(self::ROOT.'sample')->assertOk()->assertSee('Кнопка працює')->assertDontSee('mini/session');
+        Http::assertSentCount(22);
+        Queue::assertNothingPushed();
+        $this->assertSame([], $writes);
+        $this->assertTrue($time->equalTo(StarsClock::now()));
+        $this->assertNull(Outbox::testDeliveryUntil());
+    }
+
+    public function test_message_samples_require_lab_login_valid_template_and_enabled_delivery(): void
+    {
+        $path = self::ROOT.'admin/lab/messages';
+        $this->get($path)->assertRedirect(self::ROOT.'login');
+        $this->post($path.'/pin')->assertRedirect(self::ROOT.'login');
+        $this->withSession(['admin_logged_in' => true]);
+        $this->get($path)->assertOk()->assertSee('Надсилання недоступне');
+        $this->postJson($path.'/pin')->assertStatus(503)->assertJsonPath('sent', false);
+        config(['stars.outbound' => true]);
+        $this->postJson($path.'/all')->assertNotFound();
+        $this->postJson($path.'/pin', [], ['Authorization' => 'Bearer student'])->assertForbidden();
+        config(['stars.lab_chat' => 0]);
+        $this->postJson($path.'/credit')->assertStatus(503);
+        Http::assertNothingSent();
+        config(['stars.lab_chat' => 12345]);
+        Http::fake(['https://api.telegram.org/bot123:fake/sendMessage' => Http::sequence()
+            ->push(['ok' => false, 'error_code' => 429, 'parameters' => ['retry_after' => 12]], 429)
+            ->push(['ok' => true, 'result' => []])
+            ->push(['ok' => true, 'result' => ['message_id' => 1]])]);
+        $this->postJson($path.'/pin')->assertStatus(503)->assertJsonPath('sent', false)->assertSee('12');
+        $this->postJson($path.'/pin')->assertStatus(503)->assertJsonPath('sent', false);
+        $this->post($path.'/pin')->assertRedirect($path.'#sample-pin')->assertSessionHas('sampleResult.sent', true);
+        Http::assertSentCount(3);
+    }
+
+    public function test_night_delivery_window_is_temporary_and_only_for_the_lab_owner(): void
+    {
+        Http::fake(['https://api.telegram.org/bot123:fake/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 7]])]);
+        Queue::fake();
+        $this->scenario('seed');
+        $this->scenario('time', ['local' => '2026-12-19T23:10']);
+        $class = ClassAccess::current();
+        $student = $class->activeStudents()->orderBy('id')->first();
+        config(['stars.outbound' => true]);
+        $this->scenario('delivery_on')->assertSessionHasErrors();
+        $this->assertNull(Outbox::testDeliveryUntil());
+        $class->rows('students')->where('id', $student->id)->update(['telegram_id' => 12345, 'activated_at' => StarsClock::now()]);
+        $this->scenario('plus');
+        $digest = $class->rows('outbox')->where('kind', 'digest')->sole();
+        $this->scenario('delivery_on');
+        $this->assertSame(now()->timestamp + 900, Outbox::testDeliveryUntil()->timestamp);
+        $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Повернути тихі години');
+        $this->scenario('grade');
+        $this->scenario('balance', ['balance' => 90]);
+        $this->scenario('exchange');
+        $this->scenario('remind');
+        $this->assertSame(1, $class->rows('outbox')->where('kind', 'remind')->count());
+        foreach ($class->rows('outbox')->get() as $box) {
+            (new StarsDelivery($box->id))->handle(app(TelegramClient::class));
+        }
+        Http::assertSentCount(3);
+        foreach (Http::recorded() as [$req]) {
+            $this->assertSame(12345, $req['chat_id']);
+            $this->assertSame('HTML', $req['parse_mode']);
+            $this->assertStringStartsWith(self::ROOT.'app', $req['reply_markup']['inline_keyboard'][0][0]['web_app']['url']);
+        }
+        Http::assertSent(fn ($r) => str_contains($r['text'], 'Доступно квитків · <b>3</b>'));
+        $this->assertSame('ready', $class->rows('outbox')->find($digest->id)->status);
+        $this->scenario('delivery_off');
+        $this->assertNull(Outbox::testDeliveryUntil());
+        $this->scenario('delivery_on');
+        $this->scenario('time', ['local' => '2026-12-20T03:30']);
+        $local = StarsClock::now()->setTimezone(StarsClock::kyiv());
+        $this->assertFalse(Outbox::quiet($local));
+        config(['stars.lab' => false]);
+        $this->assertTrue(Outbox::quiet($local));
+        config(['stars.lab' => true]);
+        $this->travel(15)->minutes();
+        $this->assertTrue(Outbox::quiet($local));
+        $this->scenario('plus');
+        $this->assertSame(2, $class->rows('notices')->where('outbox_id', $digest->id)->count());
     }
 
     public function test_test_bot_and_reminder_use_only_test_routes(): void

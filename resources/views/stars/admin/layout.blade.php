@@ -1,4 +1,5 @@
 @php
+    $lab = config('stars.lab');
     $pages = [
         'admin' => ['Головна', 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
         'students' => ['Учні', 'M15 21v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2 M12 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M16 4a4 4 0 0 1 0 7 M18 15q4 1 4 6'],
@@ -9,29 +10,62 @@
         'games' => ['Мініігри', 'M7 6h10q4 0 5 11-1 4-5-1l-1-1H8l-1 1q-4 5-5 1Q3 6 7 6 M6 11h4 M8 9v4 M15 12h.2 M18 10h.2'],
         'settings' => ['Налаштування', 'M3 7h3m5 0h10 M3 17h10m5 0h3 M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0 M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0'],
     ];
+    $tools = [];
+    if ($lab) {
+        $tools = ['' => 'Тестовий клас'];
+        if ($class->activeStudents()->exists()) {
+            $tools += [
+                '#snapshots' => 'Збереження класу',
+                '#notifications' => 'Баланс і сповіщення',
+                '#wheel' => 'Квитки й розіграш',
+                '#fireflies' => 'Світлячки',
+                '#clock' => 'Час стенда',
+                '#events' => 'Журнал подій',
+            ];
+        }
+        $testEvent = $class->rows('wheel_events')->orderByRaw("CASE WHEN status = 'live' THEN 0 ELSE 1 END")->latest('id')->value('id');
+    }
     $active = match(request()->route()->getName()) {
-        'stars.products', 'stars.rehearsal' => 'wheel',
-        'stars.lab' => 'admin',
+        'stars.products' => $lab ? 'products' : 'wheel',
+        'stars.rehearsal' => $lab ? 'rehearsal' : 'wheel',
         'stars.token' => 'settings',
         default => Illuminate\Support\Str::after(request()->route()->getName(), 'stars.'),
     };
-    $title = request()->routeIs('stars.products') ? 'Фізичні товари' : $pages[$active][0];
+    $title = match(request()->route()->getName()) {
+        'stars.products' => 'Фізичні товари',
+        'stars.rehearsal' => 'Репетиція колеса',
+        'stars.lab' => 'Тестовий клас',
+        'stars.lab.messages' => 'Приклади сповіщень',
+        default => $pages[$active][0],
+    };
+    // Switch installations without carrying event IDs, filters or form data across.
+    $section = match (request()->route()->getName()) {
+        'stars.admin', 'stars.lab', 'stars.lab.messages' => $lab ? '' : '/lab',
+        'stars.rehearsal' => '/wheel',
+        'stars.products' => '/wheel/products',
+        default => '/'.$active,
+    };
 @endphp
 <!doctype html>
-<html lang="uk">
+<html lang="uk" @if($lab) data-stars-lab @endif>
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title }} · Stars 2.0</title>
-    <link rel="stylesheet" href="{{ asset('assets/stars/admin.css') }}">
+    <title>{{ $lab ? 'TEST · ' : '' }}{{ $title }} · Stars 2.0</title>
+    <link rel="stylesheet" href="{{ asset('assets/stars/admin.css') }}?v=3">
 </head>
 <body>
 <a class="skip" href="#workspace">До вмісту</a>
 <aside id="sidebar">
     <a class="brand" href="{{ route('stars.admin') }}">
         <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#ffcf67" d="M14 1Q16 15 28 17 16 19 14 32 12 19 0 17 12 15 14 1"/><path fill="#bfafff" d="m26 0 1.6 4.4L32 6l-4.4 1.6L26 12l-1.6-4.4L20 6l4.4-1.6Z"/></svg>
-        Stars <small>2.0</small>
+        Stars <small>{{ $lab ? 'TEST' : '2.0' }}</small>
     </a>
+    @if($lab || config('stars_lab.enabled'))
+        <a class="switch-mode" href="{{ $lab ? '/stars/admin' : '/stars-test/admin' }}{{ $section }}">
+            <span aria-hidden="true">⇄</span> {{ $lab ? 'У робочий режим' : 'У тестовий режим' }}
+        </a>
+    @endif
     <nav aria-label="Розділи Stars">
         @foreach($pages as $page => [$label, $icon])
             <a href="{{ route('stars.'.$page) }}" @if($active === $page) aria-current="page" @endif>
@@ -39,8 +73,19 @@
             </a>
         @endforeach
     </nav>
-    @if(config('stars.lab'))
-        <a class="back" href="{{ route('stars.lab') }}">TEST · Сценарії</a>
+    @if($lab)
+        <nav class="test-tools" aria-label="Тестові інструменти">
+            <strong>Тестові інструменти</strong>
+            <a href="{{ route('stars.lab.messages') }}" @if($active === 'lab.messages') aria-current="page" @endif>Приклади сповіщень</a>
+            @foreach($tools as $hash => $label)
+                <a href="{{ route('stars.lab') }}{{ $hash }}" data-section="{{ $hash }}"
+                   @if($active === 'lab' && !$hash) aria-current="page" @endif>{{ $label }}</a>
+            @endforeach
+            <a href="{{ route('stars.products') }}" @if($active === 'products') aria-current="page" @endif>Фізичні товари</a>
+            @if($testEvent)
+                <a href="{{ route('stars.rehearsal', $testEvent) }}" @if($active === 'rehearsal') aria-current="page" @endif>Репетиція колеса</a>
+            @endif
+        </nav>
     @else
         <a class="back" href="{{ route('admin.dashboard') }}">← &nbsp; До CherryCamp</a>
     @endif
@@ -48,7 +93,7 @@
 <div id="shade" hidden></div>
 <header>
     <button id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="Меню">☰</button>
-    <h1>{{ config('stars.lab') ? '🟠 TEST · ' : '' }}{{ $title }}</h1>
+    <h1>@if($lab)<span class="test-mark">TEST</span> @endif{{ $title }}</h1>
     <span class="badge">{{ $class->name }}</span>
     <form method="post" action="{{ route('admin.logout') }}">@csrf<button class="btn btn-sm">Вийти</button></form>
 </header>
@@ -97,6 +142,19 @@
     }
     menu.onclick = () => toggleMenu(true);
     shade.onclick = () => toggleMenu(false);
+    @if($active === 'lab')
+    const sections = Array.from(document.querySelectorAll('[data-section]'));
+    function markSection() {
+        const selected = sections.find(link => link.dataset.section === location.hash) || sections[0];
+        sections.forEach(link => link.removeAttribute('aria-current'));
+        selected.setAttribute('aria-current', 'page');
+    }
+    markSection();
+    window.addEventListener('hashchange', markSection);
+    sections.forEach(link => link.addEventListener('click', () => {
+        if (!shade.hidden) toggleMenu(false);
+    }));
+    @endif
     document.addEventListener('keydown', e => {
         if (!shade.hidden && e.key === 'Escape') toggleMenu(false);
     });

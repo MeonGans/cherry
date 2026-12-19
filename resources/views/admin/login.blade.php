@@ -1,6 +1,6 @@
 @extends('layouts.auth')
 
-@section('title', 'Вхід - CHERRY CAMP')
+@section('title', config('stars.lab') ? 'TEST · Вхід у Stars' : 'Вхід - CHERRY CAMP')
 
 @section('content')
     <div class="mx-auto w-full" style="max-width: 420px;">
@@ -8,14 +8,18 @@
             <img class="h-11 w-11 rounded-full object-cover" src="{{ asset('assets/images/logo.png') }}" alt="CHERRY CAMP">
             <div>
                 <div class="text-xl font-extrabold text-black dark:text-white">CHERRY CAMP</div>
-                <div class="text-sm text-white-dark">Адмін-панель табору</div>
+                <div class="text-sm text-white-dark">{{ config('stars.lab') ? 'Тестова адмінка Stars' : 'Адмін-панель табору' }}</div>
             </div>
         </div>
 
         <div class="rounded-md border border-white-light bg-white p-6 shadow-sm dark:border-[#1b2e4b] dark:bg-[#0e1726]">
             <div class="mb-5">
                 <h1 class="text-xl font-bold text-black dark:text-white">{{ config('stars.lab') ? 'Stars TEST · Вхід' : 'Вхід за PIN-кодом' }}</h1>
-                <p class="mt-1 text-sm text-white-dark">Введіть адміністративний PIN, щоб перейти до керування заїздами, іграми та голосуваннями.</p>
+                @if(config('stars.lab'))
+                    <p class="mt-1 text-sm text-white-dark">Введіть окремий PIN тестового класу. Це вхід у тестовий режим.</p>
+                @else
+                    <p class="mt-1 text-sm text-white-dark">Введіть адміністративний PIN, щоб перейти до керування заїздами, іграми та голосуваннями.</p>
+                @endif
             </div>
 
             @if(session('success'))
@@ -44,7 +48,7 @@
                     required
                 >
 
-                <button type="submit" class="btn btn-primary mt-5 w-full justify-center">Увійти</button>
+                <button type="submit" class="btn btn-primary mt-5 w-full justify-center" @if(config('stars.lab')) style="background:#087354;border-color:#087354" @endif>{{ config('stars.lab') ? 'Увійти в TEST' : 'Увійти' }}</button>
             </form>
         </div>
 

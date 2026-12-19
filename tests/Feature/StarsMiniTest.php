@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Jobs\StarsDelivery;
 use App\Services\Stars\ClassAccess;
 use App\Services\Stars\Progress;
+use App\Services\Stars\Scheduling\Message;
 use App\Services\Stars\Scheduling\StarsTick;
 use App\Services\Stars\StarsClock;
 use App\Services\Stars\TelegramClient;
@@ -323,6 +324,53 @@ final class StarsMiniTest extends TestCase
         $this->assertSame(13, $this->rows('students')->value('balance'));
     }
 
+    public function test_delivery_cards_escape_labels_preserve_links_and_fit_long_digests(): void
+    {
+        $this->grant(10);
+        $box = $this->rows('outbox')->sole();
+        $notice = $this->rows('notices')->sole();
+        $student = $this->rows('students')->sole();
+        $build = function (string $kind, array $fields, bool $seen = false) use ($student, $box) {
+            $this->rows('notices')->update(['kind' => $kind, 'data_json' => json_encode($fields),
+                'seen_at' => $seen ? now('UTC') : null]);
+
+            return Message::build($this->class, $student, $box);
+        };
+        $url = fn ($message) => $message['reply_markup']['inline_keyboard'][0][0]['web_app']['url'];
+        $prize = ['label' => 'A & B <b>💫</b>', 'spin_id' => 8];
+        $win = $build('wheel_claim', $prize);
+        $this->assertSame('HTML', $win['parse_mode']);
+        $this->assertStringContainsString('A &amp; B &lt;b&gt;💫&lt;/b&gt;', $win['text']);
+        $this->assertSame(self::ROOT.'app?spin_id=8', $url($win));
+        $this->assertNull($build('wheel_claim', $prize, true));
+        $earned = $build('award', ['label' => 'Hidden', 'delta' => 3], true);
+        $this->assertStringNotContainsString('Hidden', $earned['text']);
+        $this->assertStringContainsString('+3 ⭐', $earned['text']);
+        $this->assertNull($build('combo', ['day' => '2026-12-19']));
+        $combo = $build('combo', ['day' => '2026-12-20']);
+        $this->assertSame(self::ROOT.'app?tab=games', $url($combo));
+        $this->assertStringContainsString('2 ⭐', $combo['text']);
+        $tx = $this->rows('transactions')->sole()->id;
+        foreach (['ticket_void' => 'скасовано', 'ticket_return' => 'невикористані', 'shop_return' => 'магазині'] as $kind => $word) {
+            $refund = $build($kind, ['delta' => 30] + ($kind === 'ticket_return' ? [] : ['transaction_id' => $tx]));
+            $this->assertStringContainsString('+30 ⭐', $refund['text']);
+            $this->assertStringContainsString($word, $refund['text']);
+            $this->assertStringEndsWith($kind === 'ticket_return' ? '?tab=tickets' : '?transaction_id='.$tx, $url($refund));
+        }
+        $box->kind = 'digest';
+        for ($i = 0; $i < 14; $i++) {
+            $this->rows('notices')->insert($this->class->fields() + ['student_id' => $student->id, 'outbox_id' => $box->id,
+                'action_id' => $notice->action_id, 'notice_key' => random_bytes(32), 'kind' => 'award',
+                'visible_at' => now('UTC'), 'data_json' => '{}']);
+        }
+        $long = $build('award', ['label' => str_repeat('&<', 100)]);
+        $this->assertStringEndsWith('Інші події переглянь у кабінеті.', $long['text']);
+        $this->assertLessThanOrEqual(4096, mb_strlen($long['text']));
+        $this->assertSame(substr_count($long['text'], '<b>'), substr_count($long['text'], '</b>'));
+        $this->assertStringNotContainsString('+0', $long['text']);
+        $this->assertSame(self::ROOT.'app', $url($long));
+    }
+
     public function test_delivery_quiet_digest_seen_award_and_disabled_preferences(): void
     {
         Http::fake(['*' => Http::response(['ok' => true, 'result' => ['message_id' => 12]])]);
@@ -347,7 +395,7 @@ final class StarsMiniTest extends TestCase
         $this->deliver($id);
         $this->deliver($id);
         Http::assertSentCount(2);
-        Http::assertSent(fn ($r) => str_contains($r['text'], '6 ⭐') && str_contains($r['text'], '4 ⭐') &&
+        Http::assertSent(fn ($r) => str_contains($r['text'], 'Ранковий підсумок') && str_contains($r['text'], '6 ⭐') && str_contains($r['text'], '4 ⭐') &&
             ! str_contains($r['text'], 'нагорода') && ! str_contains($r['text'], 'Private'));
         foreach ([false, true] as $enabled) {
             $this->mini('notifications', ['notify_awards' => $enabled, 'notify_tickets' => true])->assertOk();
@@ -385,7 +433,8 @@ final class StarsMiniTest extends TestCase
             $this->deliver($box->id);
         }
         Http::assertSentCount(1);
-        Http::assertSent(fn ($r) => str_contains($r['text'], '2 по 30') && str_contains($r['text'], '16:00'));
+        Http::assertSent(fn ($r) => str_contains($r['text'], 'квитків · <b>2</b>') && str_contains($r['text'], '<b>30 ⭐</b>')
+            && str_contains($r['text'], '16:00') && str_ends_with($r['reply_markup']['inline_keyboard'][0][0]['web_app']['url'], '?tab=tickets'));
         $this->assertSame('cancelled', $this->rows('outbox')->find($reminders[1]->id)->status);
     }
 
@@ -402,7 +451,7 @@ final class StarsMiniTest extends TestCase
         $this->tick();
         $this->deliver($this->rows('outbox')->sole()->id);
         Http::assertSentCount(1);
-        Http::assertSent(fn ($r) => $r['text'] === 'Нараховано · 5 ⭐');
+        Http::assertSent(fn ($r) => str_contains($r['text'], 'Зірки від учителя · +5 ⭐') && ! str_contains($r['text'], '+6 ⭐') && ! str_contains($r['text'], '+7 ⭐'));
         $this->assertSame(18, $this->rows('students')->value('balance'));
     }
 

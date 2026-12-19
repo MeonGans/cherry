@@ -1,0 +1,436 @@
+{
+  "version": "1.0",
+  "groups": {
+    "starter": "Старт",
+    "orbit": "Орбіта",
+    "forest": "Ліс духів",
+    "neon": "Неонове місто",
+    "ocean": "Морські глибини",
+    "winter": "Полярна ніч"
+  },
+  "items": [
+    {
+      "key": "avatar_01",
+      "path": "assets/avatars/avatar_01.png",
+      "name": "Панда з навушниками",
+      "slot": "avatar",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_02",
+      "path": "assets/avatars/avatar_02.png",
+      "name": "Кіт у худі",
+      "slot": "avatar",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_03",
+      "path": "assets/avatars/avatar_03.png",
+      "name": "Пес-мандрівник",
+      "slot": "avatar",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_04",
+      "path": "assets/avatars/avatar_04.png",
+      "name": "Хамелеон-художник",
+      "slot": "avatar",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_05",
+      "path": "assets/avatars/avatar_05.png",
+      "name": "Хмарний баранець",
+      "slot": "avatar",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_06",
+      "path": "assets/avatars/avatar_06.png",
+      "name": "Робот із антеною",
+      "slot": "avatar",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_07",
+      "path": "assets/avatars/avatar_07.png",
+      "name": "Заєць-астронавт",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "orbit",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_08",
+      "path": "assets/avatars/avatar_08.png",
+      "name": "Робот-місяцехід",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "orbit",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_09",
+      "path": "assets/avatars/avatar_09.png",
+      "name": "Зоряний кит",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "orbit",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_10",
+      "path": "assets/avatars/avatar_10.png",
+      "name": "Лис-слідопит",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "forest",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_11",
+      "path": "assets/avatars/avatar_11.png",
+      "name": "Сова-картограф",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "forest",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_12",
+      "path": "assets/avatars/avatar_12.png",
+      "name": "Лісовий дух",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "forest",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_13",
+      "path": "assets/avatars/avatar_13.png",
+      "name": "Робот-кур’єр",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "neon",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_14",
+      "path": "assets/avatars/avatar_14.png",
+      "name": "Кіберкіт",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "neon",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_15",
+      "path": "assets/avatars/avatar_15.png",
+      "name": "Борсук-гонщик",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "neon",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_16",
+      "path": "assets/avatars/avatar_16.png",
+      "name": "Скат-мандрівник",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "ocean",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_17",
+      "path": "assets/avatars/avatar_17.png",
+      "name": "Восьминіг-винахідник",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "ocean",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_18",
+      "path": "assets/avatars/avatar_18.png",
+      "name": "Робот-водолаз",
+      "slot": "avatar",
+      "channel": "shop",
+      "group": "ocean",
+      "effect_key": "none"
+    },
+    {
+      "key": "avatar_19",
+      "path": "assets/avatars/avatar_19.png",
+      "name": "Зимова лисиця",
+      "slot": "avatar",
+      "channel": "wheel",
+      "group": "winter",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_04_saturn",
+      "path": "assets/frames/frame_04_saturn.png",
+      "name": "Кільця Сатурна",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "orbit",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_06_fern",
+      "path": "assets/frames/frame_06_fern.png",
+      "name": "Папороть",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "forest",
+      "effect_key": "none"
+    },
+    {
+      "key": "bg_05_mars",
+      "path": "assets/backgrounds/bg_05_mars.webp",
+      "name": "Світанок на Марсі",
+      "slot": "background",
+      "channel": "shop",
+      "group": "orbit",
+      "effect_key": "mars"
+    },
+    {
+      "key": "bg_06_glade",
+      "path": "assets/backgrounds/bg_06_glade.webp",
+      "name": "Галявина в сутінках",
+      "slot": "background",
+      "channel": "shop",
+      "group": "forest",
+      "effect_key": "forest"
+    },
+    {
+      "key": "bg_08_rooftop",
+      "path": "assets/backgrounds/bg_08_rooftop.webp",
+      "name": "Дах хмарочоса",
+      "slot": "background",
+      "channel": "shop",
+      "group": "neon",
+      "effect_key": "neon"
+    },
+    {
+      "key": "bg_10_underwater",
+      "path": "assets/backgrounds/bg_10_underwater.webp",
+      "name": "Підводне місто",
+      "slot": "background",
+      "channel": "shop",
+      "group": "ocean",
+      "effect_key": "bubbles"
+    },
+    {
+      "key": "bg_01_terrace",
+      "path": "assets/backgrounds/bg_01_terrace.webp",
+      "name": "Тераса над містом",
+      "slot": "background",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "stars"
+    },
+    {
+      "key": "bg_04_observatory",
+      "path": "assets/backgrounds/bg_04_observatory.webp",
+      "name": "Обсерваторія",
+      "slot": "background",
+      "channel": "shop",
+      "group": "orbit",
+      "effect_key": "stars"
+    },
+    {
+      "key": "bg_07_lake",
+      "path": "assets/backgrounds/bg_07_lake.webp",
+      "name": "Сонячне лісове озеро",
+      "slot": "background",
+      "channel": "shop",
+      "group": "forest",
+      "effect_key": "water"
+    },
+    {
+      "key": "bg_09_express",
+      "path": "assets/backgrounds/bg_09_express.webp",
+      "name": "Нічний експрес",
+      "slot": "background",
+      "channel": "shop",
+      "group": "neon",
+      "effect_key": "neon"
+    },
+    {
+      "key": "bg_11_shipwreck",
+      "path": "assets/backgrounds/bg_11_shipwreck.webp",
+      "name": "Таємниця затонулого судна",
+      "slot": "background",
+      "channel": "shop",
+      "group": "ocean",
+      "effect_key": "bubbles"
+    },
+    {
+      "key": "bg_02_river",
+      "path": "assets/backgrounds/bg_02_river.webp",
+      "name": "Берег річки",
+      "slot": "background",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "water"
+    },
+    {
+      "key": "bg_03_attic",
+      "path": "assets/backgrounds/bg_03_attic.webp",
+      "name": "Майстерня на горищі",
+      "slot": "background",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "dust"
+    },
+    {
+      "key": "frame_01_silver",
+      "path": "assets/frames/frame_01_silver.png",
+      "name": "Срібне коло",
+      "slot": "frame",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_02_wave",
+      "path": "assets/frames/frame_02_wave.png",
+      "name": "Бірюзова хвиля",
+      "slot": "frame",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_03_copper",
+      "path": "assets/frames/frame_03_copper.png",
+      "name": "Мідна облямівка",
+      "slot": "frame",
+      "channel": "starter",
+      "group": "starter",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_05_porthole",
+      "path": "assets/frames/frame_05_porthole.png",
+      "name": "Ілюмінатор",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "orbit",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_07_fireflies",
+      "path": "assets/frames/frame_07_fireflies.png",
+      "name": "Світлячки",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "forest",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_08_equalizer",
+      "path": "assets/frames/frame_08_equalizer.png",
+      "name": "Еквалайзер",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "neon",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_09_lightning",
+      "path": "assets/frames/frame_09_lightning.png",
+      "name": "Блискавка",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "neon",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_10_coral",
+      "path": "assets/frames/frame_10_coral.png",
+      "name": "Корали",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "ocean",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_11_bubbles",
+      "path": "assets/frames/frame_11_bubbles.png",
+      "name": "Бульбашки",
+      "slot": "frame",
+      "channel": "shop",
+      "group": "ocean",
+      "effect_key": "none"
+    },
+    {
+      "key": "frame_12_frost",
+      "path": "assets/frames/frame_12_frost.png",
+      "name": "Іній",
+      "slot": "frame",
+      "channel": "wheel",
+      "group": "winter",
+      "effect_key": "none"
+    },
+    {
+      "key": "bg_12_aurora",
+      "path": "assets/backgrounds/bg_12_aurora.webp",
+      "name": "Полярне сяйво",
+      "slot": "background",
+      "channel": "wheel",
+      "group": "winter",
+      "effect_key": "aurora"
+    }
+  ],
+  "covers": [
+    {
+      "group": "orbit",
+      "name": "Орбіта",
+      "background": "bg_04_observatory",
+      "hero": "avatar_07"
+    },
+    {
+      "group": "forest",
+      "name": "Ліс духів",
+      "background": "bg_06_glade",
+      "hero": "avatar_10"
+    },
+    {
+      "group": "neon",
+      "name": "Неонове місто",
+      "background": "bg_08_rooftop",
+      "hero": "avatar_14"
+    },
+    {
+      "group": "ocean",
+      "name": "Морські глибини",
+      "background": "bg_10_underwater",
+      "hero": "avatar_17"
+    }
+  ],
+  "graphics": {
+    "stars_bot": "assets/bot/stars_bot.png",
+    "stars_bot_welcome": "assets/bot/stars_bot_welcome.png",
+    "chest_winter": "assets/ui/chest_winter.png",
+    "game_courier": "assets/ui/game_courier.png",
+    "game_fireflies": "assets/ui/game_fireflies.png",
+    "game_minds": "assets/ui/game_minds.png",
+    "game_reefs": "assets/ui/game_reefs.png",
+    "ticket_gold": "assets/ui/ticket_gold.png"
+  }
+}

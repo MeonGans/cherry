@@ -2,18 +2,18 @@
 :root {
     --ink: #212142;
     --muted: #605f7b;
-    --purple: #5841be;
+    --accent: #5841be;
     --line: #e3e3f0;
     --side: 248px;
     font: 15px/1.55 "Segoe UI", system-ui, sans-serif;
     color: var(--ink);
     background: #f5f5fb;
-    accent-color: var(--purple);
+    accent-color: var(--accent);
 }
 * { box-sizing: border-box }
 body, h1, h2, h3, p, fieldset { margin: 0 }
 body { padding-left: var(--side) }
-a { color: var(--purple); text-decoration: none }
+a { color: var(--accent); text-decoration: none }
 a:hover { text-decoration: underline }
 :focus-visible { outline: 3px solid #9983fb; outline-offset: 3px }
 .skip { position: fixed; left: -100vw }
@@ -82,17 +82,17 @@ input.w-20 { width: 94px }
 button, summary { cursor: pointer }
 .btn {
     display: inline-flex; align-items: center; justify-content: center; text-align: center;
-    color: var(--purple); border: 1px solid #d5cef5; border-radius: 9px; background: #faf9ff;
+    color: var(--accent); border: 1px solid #d5cef5; border-radius: 9px; background: #faf9ff;
     padding: 9px 15px; min-height: 42px; font-size: 14px; font-weight: 650;
 }
 .btn-sm { padding: 5px 11px; min-height: 34px }
-.btn-primary { color: white; background: var(--purple); border-color: var(--purple) }
+.btn-primary { color: white; background: var(--accent); border-color: var(--accent) }
 .btn-outline-danger { color: #ae254a; border-color: #f7b6c6; background: #fff7f8 }
 .btn-danger { color: white; background: #ac2148; border-color: #ac2148 }
 .btn:hover { filter: brightness(.94); text-decoration: none }
 :disabled { opacity: .65; cursor: default }
 summary { font-weight: 600; padding-block: 4px }
-summary::marker { color: var(--purple) }
+summary::marker { color: var(--accent) }
 details[open] > summary { margin-bottom: 12px }
 details + details, .refund + .refund, .price + .price { border-top: 1px solid var(--line); padding-top: 12px }
 .table-responsive { overflow-x: auto }
@@ -126,3 +126,45 @@ td img, .price img { width: 48px; height: 48px; object-fit: contain; vertical-al
 }
 dialog.panel { width: min(92%,430px); color: var(--ink); box-shadow: 0 24px 70px #15153544 }
 dialog::backdrop { background: #19153988 }
+#sidebar .switch-mode { border: 1px solid #ffffff40; margin: 0 0 16px; padding-block: 9px; color: white; font-size: 14px }
+#sidebar .switch-mode span { font-size: 20px; line-height: 1; color: #ffc970 }
+
+/* The test marker remains visible when the sidebar is collapsed. */
+:root[data-stars-lab] {
+    --accent: #087354;
+    --ink: #14382f;
+    --muted: #49675f;
+    --line: #d8e9e1;
+    background: #f1f8f5;
+}
+[data-stars-lab] #sidebar { background: linear-gradient(165deg, #0c4537, #072c26 75%) }
+[data-stars-lab] #sidebar .brand { margin: 8px 0 }
+[data-stars-lab] #sidebar nav a { color: #d4ece2; padding-block: 8px; margin-bottom: 2px }
+[data-stars-lab] #sidebar nav [aria-current] { background: var(--accent); color: white; box-shadow: inset 3px 0 #8eecc3 }
+[data-stars-lab] [aria-current] svg { color: #adf9d8 }
+[data-stars-lab] .brand small { background: #acf4ce; color: #064832 }
+.test-tools { border-top: 1px solid #ffffff30; margin-top: 12px; padding-top: 14px }
+.test-tools strong { display: block; color: #9deac7; padding: 0 14px 8px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase }
+.test-tools a { font-size: 14px }
+.test-mark { display: inline-block; background: var(--accent); color: white; font-size: 13px; letter-spacing: .06em; padding: 5px 9px; vertical-align: middle; border-radius: 7px; margin-right: 5px }
+.test-delivery { padding: 16px; border-radius: 12px; background: #effaf4; border: 1px solid #c6e6d8 }
+[data-stars-lab] header { border-top: 4px solid var(--accent) }
+[data-stars-lab] .metric.gold { background: linear-gradient(120deg,#0a4137,#087354); color: #e2fff2 }
+[data-stars-lab] .metric:hover { border-color: #4bb190 }
+[data-stars-lab] .badge:not(.wait,.ok) { color: #075942; background: #def6eb }
+[data-stars-lab] .btn:not(.btn-primary,.btn-danger,.btn-outline-danger) { border-color: #bddfce; background: #f6fcf9 }
+[data-stars-lab] th { background: #f0f8f4 }
+[data-stars-lab] tr:hover { background: #f6fcf9 }
+[data-stars-lab] :focus-visible { outline-color: #42bc90 }
+[data-stars-lab] section[id] { scroll-margin-top: 16px }
+[data-stars-lab] section:target { border-color: #5cb696; box-shadow: 0 0 0 3px #08735414 }
+.sample-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,310px),1fr)); gap: 16px }
+.sample-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; scroll-margin-top: 18px }
+.sample-card h3 { font-size: 16px }
+.sample-chat { border-radius: 14px 14px 14px 3px; background: #eef6f3; overflow: hidden }
+.sample-chat img { display: block; width: 100% }
+.sample-text { padding: 14px; white-space: pre-line; line-height: 1.4 }
+.sample-link { text-align: center; padding: 9px; font-weight: 600; color: #235772; background: #e1eff7 }
+.sample-card form { margin-top: auto }
+.sample-card button { width: 100% }
+.sample-card [role=status] { margin-top: 5px; min-height: 1.55em; text-align: center; font-size: 13px }

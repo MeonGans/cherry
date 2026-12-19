@@ -5,10 +5,13 @@ namespace App\Http\Controllers\Stars\Admin;
 use App\Services\Stars\Access\Roster;
 use App\Services\Stars\Actions;
 use App\Services\Stars\ClassAccess;
+use App\Services\Stars\Lab\NotificationSamples;
 use App\Services\Stars\Lab\Scenarios;
 use App\Services\Stars\Lab\Snapshots;
+use App\Services\Stars\Scheduling\Outbox;
 use App\Services\Stars\SemesterService;
 use App\Services\Stars\StarsClock;
+use App\Services\Stars\TelegramClient;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +19,50 @@ use Illuminate\Support\Str;
 
 final class LabController
 {
+    public function messages(Request $request)
+    {
+        abort_unless(config('stars.lab'), 404);
+        $class = ClassAccess::teacher($request);
+        $photo = resource_path('stars_bot_welcome.png');
+
+        return view('stars.admin.lab-messages', [
+            'class' => $class, 'groups' => NotificationSamples::groups(), 'enabled' => NotificationSamples::enabled(),
+            'photo' => is_readable($photo) ? base64_encode(file_get_contents($photo)) : null,
+        ]);
+    }
+
+    public function sendSample(Request $request, TelegramClient $telegram, string $sample)
+    {
+        abort_unless(config('stars.lab'), 404);
+        ClassAccess::teacher($request);
+        $samples = array_merge(...array_values(NotificationSamples::groups()));
+        [, $body] = $samples[$sample] ?? abort(404);
+
+        // Manual previews never enter the outbox, including during quiet hours.
+        if (! NotificationSamples::enabled()) {
+            $result = ['status' => 'disabled'];
+        } else {
+            $result = $telegram->deliver(['chat_id' => config('stars.lab_chat'), 'parse_mode' => 'HTML'] + $body);
+        }
+        $sent = $result['status'] === 'sent';
+        $message = match ($result['status']) {
+            'sent' => 'Надіслано в тестовий бот.',
+            'disabled' => 'Доставку вимкнено. Перевір налаштування тестового бота.',
+            'ready' => 'Telegram просить зачекати ще '.$result['retry'].' с. Потім спробуй знову.',
+            'unknown' => 'Telegram не підтвердив доставку. Перевір чат перед повтором.',
+            default => ($result['error_code'] ?? '') === 'missing_welcome_photo'
+                ? 'На сервері немає вітального зображення.'
+                : 'Не вдалося надіслати приклад. Перевір, чи запущений тестовий бот у твоєму чаті.',
+        };
+        if ($request->expectsJson()) {
+            return response()->json(compact('sent', 'message'), $sent ? 200 : 503);
+        }
+
+        $back = to_route('stars.lab.messages')->withFragment('sample-'.$sample);
+
+        return $back->with('sampleResult', ['key' => $sample, 'sent' => $sent, 'message' => $message]);
+    }
+
     public function index(Request $request, Snapshots $snapshots)
     {
         abort_unless(config('stars.lab'), 404);
@@ -29,7 +76,9 @@ final class LabController
 
         $saves = $snapshots->listing($class);
 
-        return view('stars.admin.lab', compact('class', 'student', 'now', 'period', 'notices', 'game', 'saves'));
+        $deliveryUntil = Outbox::testDeliveryUntil();
+
+        return view('stars.admin.lab', compact('class', 'student', 'now', 'period', 'notices', 'game', 'saves', 'deliveryUntil'));
     }
 
     public function snapshot(Request $request, Snapshots $snapshots)
@@ -69,6 +118,22 @@ final class LabController
             'local' => 'required_if:scenario,time|date_format:Y-m-d\TH:i',
         ]);
         $op = $data['scenario'];
+        if ($op === 'delivery_on' || $op === 'delivery_off') {
+            if ($op === 'delivery_on') {
+                $owner = $class->activeStudents()->orderBy('id')->first();
+                if (! Outbox::enabled() || ! $owner?->activated_at || $owner->telegram_id !== config('stars.lab_chat')) {
+                    return to_route('stars.lab')->withErrors(['Увімкни доставку й активуй тестового учня у своєму боті.']);
+                }
+                $until = now()->addMinutes(15);
+                Cache::put('stars.lab.delivery_until', $until->timestamp, $until);
+            } else {
+                Cache::forget('stars.lab.delivery_until');
+            }
+
+            return to_route('stars.lab')->with('success', $op === 'delivery_on'
+                ? 'На 15 хвилин дозволено тестову доставку в тихі години.'
+                : 'Звичайний розклад сповіщень відновлено.');
+        }
         if ($op === 'seed') {
             $code = Str::random(18);
             $students = [];

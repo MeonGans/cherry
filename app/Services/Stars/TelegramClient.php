@@ -7,7 +7,7 @@ use Throwable;
 
 final class TelegramClient
 {
-    private const WELCOME = <<<'HTML'
+    public const WELCOME = <<<'HTML'
         ⭐ <b>Ласкаво просимо до Stars!</b>
 
         Збирай зірки за навчання й особистий прогрес. Тут ти дізнаєшся про нові нарахування, а в кабінеті побачиш свій баланс і за що тобі дали зірки.
@@ -20,6 +20,28 @@ final class TelegramClient
 
         🎡 <b>Колесо фортуни</b> — обмінюй зірки на квитки та бери участь у розіграші призів.
         HTML;
+
+    public const PIN = "🔑 <b>Відкрий свій кабінет</b>\n\nНадішли сюди свій <b>PIN-код активації</b> одним повідомленням.\n\nЩе не маєш коду? Попроси його у вчителя.";
+    public const INVALID = "🔐 <b>Не вдалося активувати кабінет</b>\n\nПеревір PIN-код і надішли його ще раз. Великі й малі літери мають значення.\n\nЯкщо код не підходить, звернися до вчителя.";
+    public const ACTIVATED = "🌟 <b>Твій кабінет готовий!</b>\n\nТепер тут з’являтимуться новини про твої зірки й нагороди. Обирай, які сповіщення отримувати, у кабінеті.";
+    public const DRAWING = "🎡 <b>Триває розіграш</b>\n\nКолесо фортуни вже крутиться! Перевір баланс після оголошення результату.";
+
+    public static function keyboard(): array
+    {
+        return ['reply_markup' => [
+            'keyboard' => [['Мій баланс', 'Мій кабінет']], 'resize_keyboard' => true, 'is_persistent' => true,
+        ]];
+    }
+
+    public static function balanceText(int $balance, int $available, bool $open): string
+    {
+        $tickets = $open
+            ? "На квитки цього семестру доступно <b>{$available} ⭐</b>."
+            : 'Обмін зірок на квитки зараз закритий.';
+        $note = $balance < 0 ? "\n\nНаступні нарахування поступово покриють нестачу." : '';
+
+        return "💫 <b>Мій баланс · {$balance} ⭐</b>\n\n🎟 $tickets$note";
+    }
 
     private function welcome(int $chat, array $keyboard = []): void
     {
@@ -40,41 +62,41 @@ final class TelegramClient
         if (! $student) {
             if ($mode === 'start') {
                 $this->welcome($chat);
-                $body['parse_mode'] = 'HTML';
-                $body['text'] = "🔑 <b>Відкрий свій кабінет</b>\n\nНадішли в цей чат особистий PIN-код активації від учителя.\n\nЩе не маєш коду? Звернися до вчителя.";
+                $body['text'] = self::PIN;
             } else {
-                $body['text'] = 'Код недійсний. Перевір його або звернися до вчителя.';
+                $body['text'] = self::INVALID;
             }
         } else {
             $app = ['text' => 'Мій кабінет', 'web_app' => ['url' => rtrim(config('app.url'), '/').route('stars.app', [], false)]];
             if ($mode === 'menu' || $mode === 'start') {
                 $this->send('setChatMenuButton', $body + ['menu_button' => ['type' => 'web_app'] + $app]);
-                $keyboard = ['reply_markup' => [
-                    'keyboard' => [['Мій баланс', 'Мій кабінет']], 'resize_keyboard' => true, 'is_persistent' => true,
-                ]];
+                $keyboard = self::keyboard();
                 if ($mode === 'start') {
                     $this->welcome($chat, $keyboard);
                 } else {
-                    $this->send('sendMessage', $body + $keyboard + ['text' => '🌟 Твій кабінет готовий! Натисни «Мій кабінет», щоб зазирнути всередину.']);
+                    $this->send('sendMessage', $body + $keyboard + [
+                        'parse_mode' => 'HTML',
+                        'text' => self::ACTIVATED,
+                    ]);
                 }
             }
             SemesterService::ensureCurrent();
             $body['text'] = \Illuminate\Support\Facades\DB::transaction(function () use ($class, $student) {
                 if (SemesterService::drawing($class, $student->id)) {
-                    return 'Триває розіграш';
+                    return self::DRAWING;
                 }
-                $sums = SemesterService::balance($class, $class->activeStudents()->find($student->id));
-
-                return "Мій баланс — {$sums['balance']} ⭐\nЗ нього доступно на квитки в цьому семестрі — {$sums['available']} ⭐";
+                $period = SemesterService::current($class);
+                $sums = SemesterService::balance($class, $class->activeStudents()->find($student->id), $period);
+                return self::balanceText($sums['balance'], $sums['available'], $period->open);
             });
-            $body['reply_markup'] = ['inline_keyboard' => [[$app]]];
+            $body['reply_markup'] = ['inline_keyboard' => [[['text' => 'Відкрити кабінет'] + $app]]];
         }
-        $this->send('sendMessage', $body);
+        $this->send('sendMessage', $body + ['parse_mode' => 'HTML']);
     }
 
     public function deliver(array $body): array
     {
-        $result = $this->send('sendMessage', $body);
+        $result = $this->send(isset($body['caption']) ? 'sendPhoto' : 'sendMessage', $body);
         if ($result['status'] === 'sent' && ! is_int($result['telegram_message_id'])) {
             return ['status' => 'unknown', 'error_code' => 'missing_message_id'];
         }

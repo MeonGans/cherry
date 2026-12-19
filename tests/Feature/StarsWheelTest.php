@@ -224,6 +224,13 @@ final class StarsWheelTest extends TestCase
         foreach (['me', 'tickets', 'history', 'profile'] as $path) {
             $this->mini($path)->assertExactJson(['drawing' => true, 'message' => 'Триває розіграш']);
         }
+        config(['stars.outbound' => true, 'stars.token' => 'synthetic']);
+        Http::fake(['https://api.telegram.org/botsynthetic/sendMessage' => Http::response(['ok' => true, 'result' => ['message_id' => 1]])]);
+        $owner = $this->class->rows('students')->sole();
+        app(\App\Services\Stars\TelegramClient::class)->reply($owner->telegram_id, [$this->class, $owner, 'balance']);
+        Http::assertSent(fn ($r) => $r['parse_mode'] === 'HTML' && str_contains($r['text'], '<b>Триває розіграш</b>')
+            && ! str_contains($r['text'], '50') && ! str_contains($r['text'], 'Мій баланс'));
+        config(['stars.outbound' => false]);
         $url = self::ROOT."wheel/$this->event/";
         $state = $this->getJson($url.'state')->assertOk()->assertJsonPath('current.alias', 'Alias 1')->assertJsonPath('next.alias', 'Alias 1')->json();
         $this->getJson($url.'state')->assertExactJson($state);
@@ -242,6 +249,8 @@ final class StarsWheelTest extends TestCase
         $notice = $this->class->rows('notices')->where('kind', 'wheel_claim')->sole();
         $box = $this->class->rows('outbox')->find($notice->outbox_id);
         $message = \App\Services\Stars\Scheduling\Message::build($this->class, $this->class->rows('students')->sole(), $box);
+        $this->assertStringContainsString('Приз Колеса фортуни вручено', $message['text']);
+        $this->assertStringContainsString('50 ⭐', $message['text']);
         $this->assertStringContainsString('spin_id='.$spin['spin_id'], $message['reply_markup']['inline_keyboard'][0][0]['web_app']['url']);
         $this->assertSame(1, $this->class->rows('notices')->where('kind', 'wheel_claim')->count());
         $this->admin('skip', $ticket)->assertConflict();

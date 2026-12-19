@@ -510,7 +510,8 @@ class StarsCoreTest extends TestCase
         $box = $this->class->rows('outbox')->sole();
         $this->assertSame('activation', $box->kind);
         $msg = \App\Services\Stars\Scheduling\Message::build($this->class, $this->class->activeStudents()->find($id), $box);
-        $this->assertStringContainsString('семестр 1 · 2 ⭐', $msg['text']);
+        $this->assertStringContainsString('семестр 1</b>', $msg['text']);
+        $this->assertStringContainsString('Разом за семестр · 2 ⭐', $msg['text']);
         $this->assertStringNotContainsString('SYN01', $msg['text']);
         Http::assertNothingSent();
     }
@@ -565,9 +566,11 @@ class StarsCoreTest extends TestCase
         config(['stars.outbound' => true]);
         $boxes = $this->class->rows('outbox')->orderBy('id')->get();
         $this->assertCount(3, $boxes);
-        foreach (['За навчання', 'Нараховано · 3 ⭐', 'Списано · 15 ⭐'] as $i => $line) {
+        foreach (['За навчання', 'Зірки від учителя · +3 ⭐', 'Списання · −15 ⭐'] as $i => $line) {
             $body = \App\Services\Stars\Scheduling\Message::build($this->class, $student, $boxes[$i]);
             $this->assertStringContainsString($line, $body['text']);
+            $this->assertSame('HTML', $body['parse_mode']);
+            $this->assertStringNotContainsString('Test', $body['text']);
         }
         if (! DB::transactionLevel()) {
             \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\StarsDelivery::class, 3);
@@ -716,12 +719,29 @@ class StarsCoreTest extends TestCase
         $this->assertNull($this->class->activeStudents()->value('telegram_id'));
 
         $this->webhook(2, 101, $this->codes[1])->assertOk();
+        $this->assertStringContainsString('<b>Твій кабінет готовий!</b>', Http::recorded()[3][0]['text']);
         $this->webhook(3, 101, '/start')->assertOk();
         $restart = Http::recorded()->take(-3)->values();
         $this->assertStringEndsWith('/setChatMenuButton', $restart[0][0]->url());
         $this->assertStringEndsWith('/sendPhoto', $restart[1][0]->url());
         $this->assertStringContainsString('Мій баланс', $restart[2][0]['text']);
         $this->assertSame(1, Http::recorded(fn ($r) => str_ends_with($r->url(), '/sendMessage') && str_contains($r['text'], 'PIN'))->count());
+    }
+
+    public function test_invalid_pin_and_returning_student_replies_are_private_and_formatted(): void
+    {
+        $this->prepare();
+        config(['stars.outbound' => true]);
+        $this->webhook(1, 101, 'bad-code')->assertOk();
+        $invalid = Http::recorded()->last()[0];
+        $this->assertSame('HTML', $invalid['parse_mode']);
+        $this->assertStringContainsString('Не вдалося активувати', $invalid['text']);
+        $this->assertStringNotContainsString('bad-code', $invalid['text']);
+        $this->webhook(2, 101, $this->codes[1])->assertOk();
+        $this->webhook(3, 101, 'Мій кабінет')->assertOk();
+        $this->assertSame(1, Http::recorded(fn ($r) => str_contains($r['text'] ?? '', 'Твій кабінет готовий'))->count());
+        $last = Http::recorded()->last()[0];
+        $this->assertSame(self::ROOT.'app', $last['reply_markup']['inline_keyboard'][0][0]['web_app']['url']);
     }
 
     public function test_private_activation_and_owner_access(): void
@@ -755,7 +775,8 @@ class StarsCoreTest extends TestCase
         config(['stars.outbound' => true]);
         $this->webhook(4, 101, 'Мій баланс')->assertOk();
         Http::assertSentCount(1);
-        Http::assertSent(fn ($req) => $req['text'] === "Мій баланс — 30 ⭐\nЗ нього доступно на квитки в цьому семестрі — 0 ⭐");
+        Http::assertSent(fn ($req) => $req['parse_mode'] === 'HTML' && str_contains($req['text'], '<b>Мій баланс · 30 ⭐</b>')
+            && str_contains($req['text'], 'Обмін зірок на квитки зараз закритий'));
         $id = $ctx['students'][0]['student_id'];
         $this->admin("students/$id/rebind", ['confirmed' => true, 'activation_code' => bin2hex(random_bytes(24))])->assertOk();
         $this->getJson(self::ROOT.'mini/me', $auth)->assertUnauthorized();
@@ -764,6 +785,7 @@ class StarsCoreTest extends TestCase
 
     public function test_stars_admin_navigation_session_and_class_boundaries(): void
     {
+        config(['stars_lab.enabled' => true]);
         $this->get(self::ROOT.'admin')->assertRedirect(route('admin.login'));
         $this->get(self::ROOT.'admin/wheel/products')->assertRedirect(route('admin.login'));
         $this->withSession(['admin_logged_in' => true]);
@@ -772,12 +794,22 @@ class StarsCoreTest extends TestCase
         foreach (['', '/students', '/ledger', '/learning', '/games', '/shop', '/settings', '/wheel', '/wheel/products'] as $suffix) {
             $url = self::ROOT.'admin'.$suffix;
             $this->get($url)->assertOk()->assertSee('assets/stars/admin.css')->assertSee('До CherryCamp')
+                ->assertSee('У тестовий режим')->assertDontSee('Тестові інструменти')->assertDontSee('data-stars-lab')
+                ->assertDontSee('delivery_on')->assertDontSee('lab#notifications')
                 ->assertSee('aria-current="page"', false)->assertSee('Мініігри')->assertDontSee('Товари CherryCamp');
             $this->getJson($url.'?class_id=99999')->assertNotFound();
             $this->getJson($url, ['Authorization' => 'Bearer student-token'])->assertForbidden();
         }
         $this->postJson(self::ROOT.'admin/wheel/products', [], ['Authorization' => 'Bearer student-token'])->assertForbidden();
         $this->get('http://localhost/stars/admin')->assertForbidden();
+        $this->get(self::ROOT.'admin/lab')->assertNotFound();
+        $this->get(self::ROOT.'admin/lab/messages')->assertNotFound();
+        $this->postJson(self::ROOT.'admin/lab/messages/credit')->assertNotFound();
+        $this->get(self::ROOT.'sample')->assertNotFound();
+        $this->get(self::ROOT.'admin')->assertDontSee('Приклади сповіщень');
+        $this->postJson(self::ROOT.'admin/lab', ['scenario' => 'delivery_on'])->assertNotFound();
+        config(['stars_lab.enabled' => false]);
+        $this->get(self::ROOT.'admin')->assertOk()->assertDontSee('У тестовий режим');
     }
 
     public function test_blade_and_feature_switches(): void

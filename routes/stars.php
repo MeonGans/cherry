@@ -23,10 +23,14 @@ if (config('stars.lab')) {
 
 Route::prefix(config('stars.lab') ? 'stars-test' : 'stars')->name('stars.')->middleware(Module::class)->group(function () {
     if (config('stars.lab')) {
+        Route::view('sample', 'stars.sample')->name('sample.info');
         Route::post('lab/mirror', [\App\Services\Stars\Lab\Mirror::class, 'receive'])->middleware('throttle:60,1');
     }
     Route::prefix('admin')->middleware(['web', 'admin.auth'])->group(function () {
         if (config('stars.lab')) {
+            Route::get('lab/messages', [\App\Http\Controllers\Stars\Admin\LabController::class, 'messages'])->name('lab.messages');
+            Route::post('lab/messages/{sample}', [\App\Http\Controllers\Stars\Admin\LabController::class, 'sendSample'])
+                ->middleware('throttle:30,1,stars-samples')->name('lab.messages.send');
             Route::get('lab', [\App\Http\Controllers\Stars\Admin\LabController::class, 'index'])->name('lab');
             Route::post('lab', [\App\Http\Controllers\Stars\Admin\LabController::class, 'run'])->name('lab.run');
             Route::post('lab/snapshots', [\App\Http\Controllers\Stars\Admin\LabController::class, 'snapshot'])->name('lab.snapshot');

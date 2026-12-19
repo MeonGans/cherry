@@ -15,7 +15,18 @@ final class Outbox
 {
     public static function quiet(CarbonImmutable $local): bool
     {
-        return $local->hour >= 22 || $local->hour < 10;
+        return ($local->hour >= 22 || $local->hour < 10) && ! self::testDeliveryUntil();
+    }
+
+    public static function testDeliveryUntil(): ?CarbonImmutable
+    {
+        if (! config('stars.lab')) {
+            return null;
+        }
+        // Expire by wall time, independent of a simulated or restored class clock.
+        $until = (int) cache('stars.lab.delivery_until', 0);
+
+        return $until > now()->timestamp ? CarbonImmutable::createFromTimestamp($until, StarsClock::kyiv()) : null;
     }
 
     public static function morning(CarbonImmutable $local): CarbonImmutable
@@ -178,8 +189,12 @@ final class Outbox
         if (! $window || $window->status !== 'scheduled' || $window->reminder_done_at || $window->remind_at > $now->format('Y-m-d H:i:s.u')) {
             return;
         }
-        $end = CarbonImmutable::parse($window->remind_at, 'UTC')->setTimezone(StarsClock::kyiv())->setTime(22, 0)->utc()
-            ->min(CarbonImmutable::parse($window->closes_at, 'UTC'));
+        $reminder = CarbonImmutable::parse($window->remind_at, 'UTC')->setTimezone(StarsClock::kyiv());
+        $cutoff = $reminder->setTime(22, 0);
+        if ($reminder->gte($cutoff) && self::testDeliveryUntil()) {
+            $cutoff = $reminder->addMinutes(15);
+        }
+        $end = $cutoff->utc()->min(CarbonImmutable::parse($window->closes_at, 'UTC'));
         if ($period->open && $window->opens_at <= $window->remind_at && $now->lt($end) && ! self::quiet($local)) {
             $action = Actions::system($class, 'exchange.remind', (string) $window->event_id);
             foreach ($linked->where('notify_tickets', 1)->get() as $student) {
