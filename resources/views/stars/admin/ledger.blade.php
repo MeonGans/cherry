@@ -26,13 +26,14 @@
 @if($term->published_at)
 <form class="panel space-y-3" method="post" action="{{ route('stars.grant') }}" id="grant">
     @include('stars.admin.key')
-    <h2 class="text-lg font-bold">Ручна винагорода</h2>
+    <h2 class="text-lg font-bold">Нарахування та списання</h2>
     <label><input type="checkbox" id="all"> Весь клас</label>
     <div class="grid gap-2 sm:grid-cols-2">@foreach($students as $s)
         <label><input type="checkbox" name="students[]" value="{{ $s->id }}"> {{ $s->full_name }}</label>
     @endforeach</div>
-    <label>На одного учня<input class="form-input" required type="number" min="1" max="1000000" name="amount"></label>
-    <label>За що<input class="form-input" required maxlength="500" name="note"></label>
+    <label>На одного учня<input class="form-input" required type="number" min="-1000000" max="1000000" name="amount"></label>
+    <p>Введіть 5 для нарахування або −5 для списання. Баланс може стати від’ємним. Списання зменшує ліміт на квитки й зберігає здобуті досягнення.</p>
+    <label>Причина<input class="form-input" required maxlength="500" name="note"></label>
     <output id="total"></output>
     <button class="btn btn-primary" name="confirmed" value="1">Підтвердити нарахування</button>
 </form>
@@ -44,13 +45,15 @@
         const count = Array.from(group).filter(box => box.checked).length;
         const sum = count * Number(grant.elements.amount.value);
         document.getElementById('total').textContent = 'Учнів · ' + count + '. Разом · ' + sum + ' ⭐';
-        grant.querySelector('button').disabled = !(sum > 0);
+        const button = grant.querySelector('button');
+        button.disabled = !sum || !grant.elements.amount.validity.valid;
+        button.textContent = sum < 0 ? 'Підтвердити списання' : 'Підтвердити нарахування';
     }
     grant.addEventListener('input', recalculate);
     recalculate();
 </script>
 @else
-    <p class="panel">Ручні винагороди відкриються після першої публікації HUMAN.</p>
+    <p class="panel">Ручні операції відкриються після першої публікації HUMAN.</p>
 @endif
 <section id="history" class="panel space-y-3">
     <h2>Історія · {{ $students[$student]->full_name ?? 'Увесь клас' }}</h2>
@@ -59,6 +62,9 @@
             · {{ $students[$entry->student_id]->full_name ?? 'Неактивний учень' }}
             · {{ $entry->note ?? 'HUMAN' }} · {{ sprintf('%+d', $entry->delta) }} ⭐</summary>
             <p>{{ $entry->balance_after - $entry->delta }} → {{ $entry->balance_after }} ⭐</p>
+            @isset($statuses[$entry->id])
+                <p>Сповіщення · {{ $statuses[$entry->id] }}</p>
+            @endisset
             @include('stars.admin.detail', ['detail' => json_decode($entry->detail_json, true)])
         </details>
     @empty<p>Проведень ще немає.</p>@endforelse

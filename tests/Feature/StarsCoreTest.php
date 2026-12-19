@@ -27,7 +27,7 @@ class StarsCoreTest extends TestCase
     {
         parent::setUp();
         Http::preventStrayRequests();
-        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true, 'result' => ['message_id' => 42]])]);
         $this->travelTo(now('UTC')->setDate(2026, 12, 19)->setTime(10, 0));
         $this->botToken = bin2hex(random_bytes(24));
         $this->secret = bin2hex(random_bytes(24));
@@ -540,6 +540,46 @@ class StarsCoreTest extends TestCase
         $this->checkTotals();
     }
 
+    public function test_activated_student_receives_human_credit_and_manual_balance_changes(): void
+    {
+        $id = $this->prepare()['students'][0]['student_id'];
+        $this->webhook(1, 101, $this->codes[1])->assertOk();
+        config(['stars.outbound' => true]);
+        \Illuminate\Support\Facades\Queue::fake();
+        $this->send([11]);
+        $this->publish()->assertOk();
+        foreach ([3, -15] as $amount) {
+            $data = ['students' => [$id], 'amount' => $amount, 'confirmed' => true, 'note' => 'Test'];
+            foreach ([1, 2] as $_) {
+                $this->admin('ledger/grants', $data, "adjust-$amount")->assertOk();
+            }
+        }
+        $student = $this->class->activeStudents()->sole();
+        $this->assertSame(-5, $student->balance);
+        $this->assertSame(10, $student->total_earned_stars);
+        $this->assertEquals(-5, $this->class->rows('transactions')->sum('limit_delta'));
+        $this->checkTotals();
+        $this->get(self::ROOT.'admin/ledger')->assertOk()->assertSee('У черзі з');
+        config(['stars.outbound' => false]);
+        $this->get(self::ROOT.'admin/ledger')->assertOk()->assertSee('Надсилання вимкнено на сервері');
+        config(['stars.outbound' => true]);
+        $boxes = $this->class->rows('outbox')->orderBy('id')->get();
+        $this->assertCount(3, $boxes);
+        foreach (['За навчання', 'Нараховано · 3 ⭐', 'Списано · 15 ⭐'] as $i => $line) {
+            $body = \App\Services\Stars\Scheduling\Message::build($this->class, $student, $boxes[$i]);
+            $this->assertStringContainsString($line, $body['text']);
+        }
+        if (! DB::transactionLevel()) {
+            \Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\StarsDelivery::class, 3);
+            foreach ($boxes as $box) {
+                (new \App\Jobs\StarsDelivery($box->id))->handle(app(\App\Services\Stars\TelegramClient::class));
+            }
+            Http::assertSentCount(3);
+            $this->assertSame(3, $this->class->rows('outbox')->where('status', 'sent')->count());
+            $this->get(self::ROOT.'admin/ledger')->assertOk()->assertSee('Надіслано в Telegram');
+        }
+    }
+
     public function test_debt_and_idempotent_manual_grants(): void
     {
         $ctx = $this->prepare();
@@ -731,7 +771,7 @@ class StarsCoreTest extends TestCase
         $this->admin('ledger/grants', $data)->assertStatus(409);
         $this->send([]);
         $this->publish()->assertOk();
-        foreach ([0, -1, '1.5'] as $bad) {
+        foreach ([0, '-0', -1000001, 1000001, '1.5'] as $bad) {
             $this->admin('ledger/grants', ['amount' => $bad] + $data)->assertStatus(422);
         }
         $this->admin('ledger/grants', ['students' => [$ids[0], $ids[0]]] + $data)->assertStatus(422);
@@ -741,7 +781,7 @@ class StarsCoreTest extends TestCase
         $this->assertSame(12, $this->class->rows('transactions')->count());
         $this->assertSame(1, $this->class->rows('transactions')->distinct()->count('action_id'));
         $this->checkTotals();
-        $this->get(self::ROOT.'admin/ledger')->assertOk()->assertSee('Together');
+        $this->get(self::ROOT.'admin/ledger')->assertOk()->assertSee('Together')->assertSee('Очікує активації бота');
     }
 
     public function test_file_fallback_replay_and_course_changes_need_review(): void

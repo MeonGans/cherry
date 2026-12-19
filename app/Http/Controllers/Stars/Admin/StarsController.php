@@ -43,7 +43,9 @@ final class StarsController
                 ->latest('id')->paginate(50)->appends(['student' => $student])->fragment('history');
             $pending = $pending->get();
 
-            return view('stars.admin.ledger', compact('class', 'students', 'term', 'ledger', 'pending', 'student'));
+            $statuses = \App\Services\Stars\Scheduling\Outbox::ledgerStatuses($class, $ledger->getCollection());
+
+            return view('stars.admin.ledger', compact('class', 'students', 'term', 'ledger', 'pending', 'student', 'statuses'));
         }
 
         $run = $runs->first();

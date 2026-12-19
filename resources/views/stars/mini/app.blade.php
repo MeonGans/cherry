@@ -136,7 +136,7 @@
             const filter = id ? 'all' : el('filter').value;
             for (const item of items) {
                 const d = item.detail;
-                const correction = item.kind === 'human_adjust';
+                const correction = item.kind === 'human_adjust' || (item.kind === 'manual' && item.delta < 0);
                 const subjects = (d.subjects || []).filter(s => filter === 'all' || s.correction === (filter === 'adjust'));
                 const extra = filter === 'all' || correction === (filter === 'adjust');
                 const delta = filter === 'all' || !item.kind.startsWith('human') ? item.delta :

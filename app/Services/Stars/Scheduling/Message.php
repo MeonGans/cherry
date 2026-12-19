@@ -59,11 +59,13 @@ final class Message
                     continue;
                 }
                 $label = match ($row->kind) {
-                    'manual','human' => 'Нараховано',
+                    'manual' => $delta < 0 ? 'Списано' : 'Нараховано',
+                    'human' => 'Нараховано',
                     'human_adjust' => 'Коригування нарахування',
                     default => 'Повернено',
                 };
-                $lines[] = "$label · $delta ⭐";
+                $amount = $row->kind === 'manual' ? abs($delta) : $delta;
+                $lines[] = "$label · $amount ⭐";
             }
         }
         foreach ($learning as $detail) {

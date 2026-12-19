@@ -12,11 +12,12 @@ final class LedgerService
     {
         $data = $request->validate([
             'students' => 'required|array|min:1|max:100', 'students.*' => 'integer|min:1|distinct',
-            'amount' => 'required|integer|min:1|max:1000000', 'note' => 'required|string|max:500', 'confirmed' => 'accepted',
+            'amount' => 'required|integer|between:-1000000,1000000|not_in:0', 'note' => 'required|string|max:500', 'confirmed' => 'accepted',
         ]);
         $ids = array_map('intval', $data['students']);
         sort($ids);
         $amount = (int) $data['amount'];
+        abort_if($amount === 0, 422);
         $note = $data['note'];
 
         return Actions::run($request, 'manual', compact('ids', 'amount', 'note'), function ($class, $action) use ($ids, $amount, $note) {
@@ -40,7 +41,7 @@ final class LedgerService
         }
         abort_unless(DB::transactionLevel() && $class->class_id === $student->class_id && $student->is_active
             && in_array($kind, ['manual', 'human', 'human_adjust', 'ticket', 'ticket_void', 'ticket_return', 'wheel_stars', 'shop', 'shop_return', 'firefly'], true)
-            && ($kind === 'human_adjust' || (in_array($kind, ['ticket', 'shop'], true) ? $delta < 0 : $delta > 0)), 409);
+            && (in_array($kind, ['manual', 'human_adjust'], true) || (in_array($kind, ['ticket', 'shop'], true) ? $delta < 0 : $delta > 0)), 409);
         $id = $student->id;
         if ($delta < 0) {
             $totals = DB::table('stars_transactions')->where('student_id', $id)
@@ -50,7 +51,8 @@ final class LedgerService
         $balance = $student->balance + $delta;
         $shop = in_array($kind, ['shop', 'shop_return'], true);
         abort_if($kind === 'shop' && $balance < 0, 409);
-        $earnedDelta = $shop || in_array($kind, ['ticket', 'ticket_return', 'ticket_void'], true) ? 0 : $delta;
+        // A manual debit adjusts the balance and ticket limit, preserving lifetime earnings.
+        $earnedDelta = $shop || ($kind === 'manual' && $delta < 0) || in_array($kind, ['ticket', 'ticket_return', 'ticket_void'], true) ? 0 : $delta;
         $earned = $student->total_earned_stars + $earnedDelta;
         abort_if($earned < 0, 409);
         $key = match ($kind) {

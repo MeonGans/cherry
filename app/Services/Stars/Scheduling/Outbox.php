@@ -8,6 +8,7 @@ use App\Services\Stars\Actions;
 use App\Services\Stars\SemesterService;
 use App\Services\Stars\StarsClock;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 final class Outbox
@@ -32,6 +33,40 @@ final class Outbox
         if (self::enabled()) {
             StarsDelivery::dispatch($id)->onConnection('stars')->onQueue('stars')->afterCommit();
         }
+    }
+
+    public static function ledgerStatuses(SchoolClass $class, Collection $entries): array
+    {
+        $entries = $entries->whereIn('kind', ['manual', 'human', 'human_adjust']);
+        if ($entries->isEmpty()) {
+            return [];
+        }
+        $notices = $class->rows('notices')->whereIn('action_id', $entries->pluck('action_id')->unique())
+            ->get(['notice_key', 'suppressed_at', 'outbox_id'])->keyBy('notice_key');
+        $boxes = $class->rows('outbox')->whereIn('id', $notices->pluck('outbox_id')->filter()->unique())->get()->keyBy('id');
+        $local = StarsClock::now()->setTimezone(StarsClock::kyiv());
+        $statuses = [];
+        foreach ($entries as $entry) {
+            $notice = $notices->get($entry->business_key);
+            $box = $boxes->get($notice?->outbox_id);
+            $due = $box ? CarbonImmutable::parse($box->due_at, 'UTC')->setTimezone($local->timezone) : null;
+            $statuses[$entry->id] = match (true) {
+                ! $notice => 'Немає запису про сповіщення',
+                (bool) $notice->suppressed_at => 'Пропущено через налаштування або стан отримувача',
+                ! $box => 'Очікує активації бота',
+                $box->status === 'sent' => 'Надіслано в Telegram',
+                $box->status === 'sending' => 'Надсилається',
+                $box->status === 'cancelled' => 'Скасовано',
+                $box->status === 'unknown' => 'Немає підтвердження від Telegram',
+                $box->status === 'failed' => 'Помилка Telegram · '.$box->error_code,
+                ! self::enabled() || ! config('stars.token') => 'Надсилання вимкнено на сервері',
+                self::quiet($local) => 'Тихі години · після 10:00 за Києвом',
+                $local->lt($due) => 'Відкладено до '.$due->format('d.m H:i'),
+                default => 'У черзі з '.$due->format('d.m H:i'),
+            };
+        }
+
+        return $statuses;
     }
 
     // Called while holding the class lock, from a business action, binding or the scheduler.
