@@ -34,6 +34,14 @@ return [
             'driver' => 'sync',
         ],
 
+        'stars' => [
+            'driver' => 'database',
+            'table' => 'queue_stars_jobs',
+            'queue' => 'stars',
+            'retry_after' => 90,
+            'after_commit' => true,
+        ],
+
         'database' => [
             'driver' => 'database',
             'table' => 'jobs',

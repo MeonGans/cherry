@@ -3,8 +3,15 @@
 namespace App\Http\Controllers\Stars\Mini;
 
 use App\Services\Stars\Access\MiniSession;
+use App\Services\Stars\Actions;
 use App\Services\Stars\ClassAccess;
+use App\Services\Stars\Fireflies;
+use App\Services\Stars\GameWeek;
+use App\Services\Stars\Profile;
+use App\Services\Stars\Scheduling\Outbox;
 use App\Services\Stars\SemesterService;
+use App\Services\Stars\Shop;
+use App\Services\Stars\StarsClock;
 use App\Services\Stars\TicketService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -60,6 +67,73 @@ final class AccountController
             'semester' => SemesterService::current($class)->id,
             'semesters' => $class->rows('semesters')->latest('starts_at')->get(['id', 'name']),
         ]);
+    }
+
+    public function profile(Request $request)
+    {
+        return DB::transaction(function () use ($request) {
+            $class = ClassAccess::current(true);
+            $owner = $this->sessions->owner($request, $class);
+            abort_if(StarsClock::resume(), 503);
+            if (SemesterService::drawing($class, $owner->id)) {
+                return ['drawing' => true, 'message' => 'Триває розіграш'];
+            }
+            Profile::initialize($class, $owner->id);
+            $week = GameWeek::activate($class);
+            $awards = $class->rows('notices')->where('student_id', $owner->id)->whereNull('seen_at')->where('visible_at', '<=', StarsClock::now())
+                ->whereIn('kind', ['wheel_claim', 'award'])->get()->map(function ($row) {
+                    $data = json_decode($row->data_json, true);
+
+                    return ['id' => $row->id, 'label' => $data['label'] ?? 'Нова нагорода', 'spin_id' => $data['spin_id'] ?? null];
+                });
+
+            return Shop::catalog($class, $owner) + ['earned' => $owner->total_earned_stars,
+                'notifications' => ['notify_awards' => (bool) $owner->notify_awards, 'notify_tickets' => (bool) $owner->notify_tickets],
+                'awards' => $awards, 'game' => Fireflies::info($class, $owner, $week)];
+        }, 3);
+    }
+
+    public function save(Request $request, Profile $profile)
+    {
+        return $profile->save($request);
+    }
+
+    public function purchase(Request $request, Shop $shop)
+    {
+        return $shop->buy($request);
+    }
+
+    public function settings(Request $request)
+    {
+        $data = $request->validate(['notify_awards' => 'required|boolean', 'notify_tickets' => 'required|boolean']);
+
+        return Actions::run($request, 'notifications', $data, function ($class, $action, $digest, $student) use ($data) {
+            Outbox::preferences($class, $student->id, $data);
+
+            return $data;
+        });
+    }
+
+    public function seen(Request $request, int $notice)
+    {
+        return Actions::run($request, 'notice.seen', [$notice], function ($class, $action, $digest, $student) use ($notice) {
+            $query = $class->rows('notices')->where(['student_id' => $student->id, 'id' => $notice])->whereIn('kind', ['wheel_claim', 'award'])
+                ->where('visible_at', '<=', StarsClock::now());
+            abort_unless($query->exists(), 404);
+            $query->whereNull('seen_at')->update(['seen_at' => StarsClock::now(), 'updated_at' => StarsClock::now()]);
+
+            return ['seen' => true];
+        });
+    }
+
+    public function start(Request $request, Fireflies $game)
+    {
+        return $game->play($request);
+    }
+
+    public function answer(Request $request, int $game, Fireflies $service)
+    {
+        return $service->play($request, $game, $request->routeIs('stars.mini.exit'));
     }
 
     public function history(Request $request)

@@ -26,6 +26,9 @@ final class MiniSession
             $student = $class->activeStudents()->where('telegram_id', $telegram)->lockForUpdate()->first();
             abort_unless($student && $student->activated_at, 403);
             abort_if($class->rows('mini_sessions')->where('init_hash', $hash)->exists(), 401);
+            abort_if(StarsClock::resume(), 503);
+            \App\Services\Stars\Profile::initialize($class, $student->id);
+            abort_if(StarsClock::resume(), 503);
             $token = bin2hex(random_bytes(32));
             $class->rows('mini_sessions')->insert($class->fields() + [
                 'student_id' => $student->id, 'auth_version' => $student->auth_version,

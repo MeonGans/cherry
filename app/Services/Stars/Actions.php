@@ -27,6 +27,17 @@ final class Actions
         return $data;
     }
 
+    // The caller holds the class lock.
+    public static function system(\App\Models\Stars\SchoolClass $class, string $operation, string $key): int
+    {
+        $identity = ['actor_kind' => 'system', 'actor_key' => 'stars', 'operation' => $operation, 'request_key' => hash('sha256', $key, true)];
+        $now = StarsClock::now();
+
+        return $class->rows('actions')->where($identity)->value('id') ??
+            $class->rows('actions')->insertGetId($identity + ['class_id' => $class->class_id, 'payload_hash' => self::hash([$key]),
+                'performed_at' => $now, 'created_at' => $now, 'result_json' => '{}']);
+    }
+
     public static function run(Request $request, string $operation, array $data, callable $apply): array
     {
         $sync = $operation === 'human.sync';
@@ -36,13 +47,17 @@ final class Actions
 
         return DB::transaction(function () use ($request, $operation, $key, $digest, $apply, $sync) {
             $extension = $request->routeIs('stars.human.sync');
-            $mini = $request->routeIs('stars.buy');
+            $mini = $request->routeIs('stars.buy', 'stars.mini.*');
             $class = match (true) {
                 $mini => ClassAccess::current(true),
                 $extension => ClassAccess::extension($request, true),
                 default => ClassAccess::teacher($request, true),
             };
             $owner = $mini ? app(MiniSession::class)->owner($request, $class) : null;
+            if ($mini) {
+                abort_if(StarsClock::resume(), 503);
+                abort_if(SemesterService::drawing($class, $owner->id), 409);
+            }
             $identity = [
                 'actor_kind' => $mini ? 'student' : ($extension ? 'extension' : 'admin'),
                 'actor_key' => (string) ($owner->id ?? $class->teacher_user_id),
@@ -64,6 +79,10 @@ final class Actions
                 'class_id' => $class->class_id, 'payload_hash' => $digest, 'performed_at' => $now, 'created_at' => $now,
             ]);
             $result = $apply($class, $action, $digest, $owner);
+            if ($mini) {
+                abort_if(StarsClock::resume(), 503);
+            }
+            Scheduling\Outbox::collect($class, $action);
             $class->rows('actions')->where('id', $action)->update(['result_json' => json_encode($result, JSON_THROW_ON_ERROR)]);
 
             return $result;

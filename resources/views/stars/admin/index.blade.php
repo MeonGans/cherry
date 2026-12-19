@@ -3,7 +3,7 @@
 @section('content')
 <div class="space-y-5">
     <nav class="flex flex-wrap gap-2">
-        @foreach(['admin'=>'Огляд','students'=>'Учні','learning'=>'Навчання','ledger'=>'Зірки','wheel'=>'Колесо','settings'=>'Налаштування'] as $key => $label)
+        @foreach(['admin'=>'Огляд','students'=>'Учні','learning'=>'Навчання','ledger'=>'Зірки','wheel'=>'Колесо','shop'=>'Магазин та ігри','settings'=>'Налаштування'] as $key => $label)
             <a class="btn {{ request()->routeIs('stars.'.$key) ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('stars.'.$key) }}">{{ $label }}</a>
         @endforeach
     </nav>

@@ -17,6 +17,15 @@ final class StarsClock
         return in_array('Europe/Kyiv', timezone_identifiers_list(), true) ? 'Europe/Kyiv' : 'Europe/Kiev';
     }
 
+    public static function parseLocal(string $value): CarbonImmutable
+    {
+        $instant = CarbonImmutable::parse($value, self::kyiv())->utc();
+        $matches = fn ($time) => $time->setTimezone(self::kyiv())->format('Y-m-d\TH:i') === $value;
+        abort_unless($matches($instant) && ! $matches($instant->addHour()) && ! $matches($instant->subHour()), 422);
+
+        return $instant;
+    }
+
     public static function resume(): ?CarbonImmutable
     {
         $kyiv = self::now()->setTimezone(self::kyiv());

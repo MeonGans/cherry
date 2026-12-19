@@ -1,3 +1,6 @@
+@foreach($detail['lines'] ?? [] as $line)
+    <p>{{ $line['name'] }} · {{ $line['base_price'] }} ⭐ −{{ $line['percent_off'] }}% · {{ $line['paid_price'] }} ⭐</p>
+@endforeach
 @foreach($detail['subjects'] ?? [] as $subject)
     <p class="py-1">
         <strong>{{ $subject['title'] }} {{ $subject['subgroup'] }}</strong>

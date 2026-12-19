@@ -38,6 +38,10 @@ final class StarsErrors
         }
         $body = ['code' => $code, 'message' => $message, 'request_id' => (string) Str::uuid()];
         if ($request->is('stars/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
+            if ($request->is('stars/admin/shop/*')) {
+                return redirect()->route('stars.shop')->withErrors([$status === 409 ? 'Перевірте ціни, повернення та перетин знижок.' : 'Перевірте товар, період і параметри тижня.']);
+            }
+
             return redirect()->route($request->is('stars/admin/wheel/*') ? 'stars.wheel' : 'stars.admin', $request->route('event') ? ['event' => $request->route('event')] : [])->withErrors([$message]);
         }
 

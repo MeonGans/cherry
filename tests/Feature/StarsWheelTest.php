@@ -155,7 +155,7 @@ final class StarsWheelTest extends TestCase
         $this->assertSame(0, $this->class->rows('wheel_prizes')->value('remaining_qty'));
         $this->assertSame(1, $this->class->rows('spins')->count());
         $this->assertSame(50, $this->class->rows('students')->value('balance'));
-        foreach (['me', 'tickets', 'history'] as $path) {
+        foreach (['me', 'tickets', 'history', 'profile'] as $path) {
             $this->mini($path)->assertExactJson(['drawing' => true, 'message' => 'Триває розіграш']);
         }
         $url = self::ROOT."wheel/$this->event/";
@@ -173,6 +173,10 @@ final class StarsWheelTest extends TestCase
         $this->admin('shown', $ticket)->assertOk();
         $this->admin($claim)->assertOk();
         $this->admin($claim)->assertOk();
+        $notice = $this->class->rows('notices')->where('kind', 'wheel_claim')->sole();
+        $box = $this->class->rows('outbox')->find($notice->outbox_id);
+        $message = \App\Services\Stars\Scheduling\Message::build($this->class, $this->class->rows('students')->sole(), $box);
+        $this->assertStringContainsString('spin_id='.$spin['spin_id'], $message['reply_markup']['inline_keyboard'][0][0]['web_app']['url']);
         $this->assertSame(1, $this->class->rows('notices')->where('kind', 'wheel_claim')->count());
         $this->admin('skip', $ticket)->assertConflict();
         $this->admin('skip', $this->current())->assertOk();
@@ -363,7 +367,7 @@ final class StarsWheelTest extends TestCase
         $this->admin('exchange', $data, 'edit')->assertOk()->assertJsonPath('version', 3);
         $this->admin('exchange', $data)->assertConflict();
         $this->assertSame(1, $this->class->rows('exchanges')->count());
-        $this->assertSame(3, $this->class->rows('items')->count());
+        $this->assertSame(3, $this->class->rows('items')->where('channel', 'wheel')->count());
         foreach (['wheel', 'settings'] as $path) {
             $this->get(self::ROOT.'admin/'.$path)->assertOk()->assertSee('Winter settings')
                 ->assertSee('2026-12-21T17:00')->assertSee('2026-12-21T14:00')->assertSee('2026-12-21 11:00');

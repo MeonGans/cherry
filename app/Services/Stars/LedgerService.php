@@ -39,8 +39,8 @@ final class LedgerService
             return null;
         }
         abort_unless(DB::transactionLevel() && $class->class_id === $student->class_id && $student->is_active
-            && in_array($kind, ['manual', 'human', 'human_adjust', 'ticket', 'ticket_void', 'ticket_return', 'wheel_stars'], true)
-            && ($kind === 'human_adjust' || ($kind === 'ticket' ? $delta < 0 : $delta > 0)), 409);
+            && in_array($kind, ['manual', 'human', 'human_adjust', 'ticket', 'ticket_void', 'ticket_return', 'wheel_stars', 'shop', 'shop_return', 'firefly'], true)
+            && ($kind === 'human_adjust' || (in_array($kind, ['ticket', 'shop'], true) ? $delta < 0 : $delta > 0)), 409);
         $id = $student->id;
         if ($delta < 0) {
             $totals = DB::table('stars_transactions')->where('student_id', $id)
@@ -48,11 +48,14 @@ final class LedgerService
             abort_if((int) $totals->balance !== $student->balance || (int) $totals->earned !== $student->total_earned_stars, 409);
         }
         $balance = $student->balance + $delta;
-        $earnedDelta = in_array($kind, ['ticket', 'ticket_return', 'ticket_void'], true) ? 0 : $delta;
+        $shop = in_array($kind, ['shop', 'shop_return'], true);
+        abort_if($kind === 'shop' && $balance < 0, 409);
+        $earnedDelta = $shop || in_array($kind, ['ticket', 'ticket_return', 'ticket_void'], true) ? 0 : $delta;
         $earned = $student->total_earned_stars + $earnedDelta;
         abort_if($earned < 0, 409);
         $key = match ($kind) {
-            'manual', 'ticket' => "$kind/$action/$id",
+            'manual', 'ticket', 'shop', 'shop_return' => "$kind/$action/$id",
+            'firefly' => 'firefly/'.$detail['week_id'].'/'.$id,
             'human', 'human_adjust' => 'human/'.$detail['revision_id'],
             default => $kind.'/'.$detail['ticket_id'],
         };
@@ -67,7 +70,7 @@ final class LedgerService
         abort_if($kind === 'ticket' && -$delta > $available, 409);
         $tx = $class->rows('transactions')->insertGetId([
             'class_id' => $class->class_id, 'student_id' => $id, 'action_id' => $action, 'kind' => $kind,
-            'business_key' => hash('sha256', $key, true), 'delta' => $delta, 'earned_delta' => $earnedDelta, 'limit_delta' => $delta,
+            'business_key' => hash('sha256', $key, true), 'delta' => $delta, 'earned_delta' => $earnedDelta, 'limit_delta' => $shop ? 0 : $delta,
             'semester_id' => $period->id, 'limit_semester_id' => $detail['limit_semester_id'] ?? $period->id, 'balance_after' => $balance,
             'earned_after' => $earned, 'origin_id' => $origin, 'note' => $note,
             'detail_json' => json_encode($detail, JSON_THROW_ON_ERROR), 'posted_at' => $now, 'created_at' => $now,
@@ -76,12 +79,15 @@ final class LedgerService
         $student->balance = $balance;
         $student->total_earned_stars = $earned;
         // Announce prizes on claim and group event refunds per owner.
-        if (in_array($kind, ['wheel_stars', 'ticket_return'], true)) {
+        if ($earnedDelta) {
+            Progress::refresh($class, $id, 'earned');
+        }
+        if (in_array($kind, ['wheel_stars', 'ticket_return', 'shop', 'firefly'], true)) {
             return $tx;
         }
         $class->rows('notices')->insert($class->fields() + [
             'student_id' => $id, 'action_id' => $action, 'kind' => $kind, 'notice_key' => hash('sha256', $key, true),
-            'data_json' => json_encode(['transaction_id' => $tx, 'delta' => $delta], JSON_THROW_ON_ERROR), 'visible_at' => $now,
+            'data_json' => json_encode(['transaction_id' => $tx, 'delta' => $delta, 'before_activation' => ! $student->activated_at], JSON_THROW_ON_ERROR), 'visible_at' => $now,
         ]);
 
         return $tx;

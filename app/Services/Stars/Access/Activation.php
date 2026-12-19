@@ -48,6 +48,7 @@ final class Activation
                 'telegram_id' => $telegram, 'activated_at' => $now, 'updated_at' => $now,
             ]);
             $class->rows('activation_codes')->where('id', $code->id)->update(['used_at' => $now, 'updated_at' => $now]);
+            \App\Services\Stars\Scheduling\Outbox::collect($class, null, $student->id);
 
             return [$class, $student, 'menu'];
         }, 3);

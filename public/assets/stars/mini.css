@@ -1,0 +1,26 @@
+[hidden]{display:none!important}
+nav,#tabs{display:flex;flex-wrap:wrap;gap:.3rem}
+nav button,#tabs button{flex:auto;padding:.55rem .42rem;font-size:.9rem}
+button[aria-pressed=true],#play,#pay,#save{color:white;background:#6044cb;border-color:#6044cb}
+button:disabled{opacity:.55;cursor:default}
+label{display:block;margin:.65rem 0}
+#feedback:empty{display:none}
+#feedback{padding:.65rem;border-left:3px solid #32c696}
+.look{position:relative;isolation:isolate;overflow:hidden;border-radius:1.2rem;margin:.8rem 0;aspect-ratio:2;max-height:15rem}
+.look img{position:absolute;inset:0;height:100%;width:100%;object-fit:cover}
+.look img+img{height:83%;top:8.5%;object-fit:contain}
+.look img:last-child{height:95%;top:2.5%}
+#goods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem;margin:.75rem 0;max-height:44vh;overflow:auto}
+#goods button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.35rem;overflow-wrap:anywhere;font-size:.94rem}
+#goods img{width:100%;height:5rem;object-fit:contain}
+#goods small{line-height:1.35}
+#cart:not(:empty),.soon,.forest{margin:1rem 0;background:var(--tg-theme-bg-color,#fff);border-radius:1rem;padding:1rem}
+.forest{text-align:center;color:#f4ffe6;background:radial-gradient(ellipse at bottom,#268276,#0a3942 65%,#10243a);box-shadow:inset 0 -15px 60px #003426}
+.forest button{background:#113d42;border-color:#8ffbc9}
+#glade{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;padding:1rem;margin:auto;max-width:21rem}
+#glade button{border-radius:50%;aspect-ratio:1;position:relative;background:radial-gradient(circle,#affe91 7%,#8dd47b 10%,#497b59 14%,#09403370 56%);transition:box-shadow .08s;touch-action:manipulation}
+#glade button:before,#glade button:after{content:'';position:absolute;inset:24% 51% 51% 34%;background:#dafff896;border-radius:90% 40%;transform:rotate(-52deg)}
+#glade button:after{transform:scaleX(-1) rotate(-52deg);left:51%;right:34%}
+#glade button.lit{opacity:1;box-shadow:0 0 2rem #edff80,inset 0 0 1.2rem #fdff6a;outline:3px solid #feffa4;background:radial-gradient(circle,#fff 9%,#faff5d 18%,#95e75070)}
+#glade button.wrong{outline:3px solid #ff8f94}
+@media(max-width:390px){nav button{flex-basis:42%}#tabs button{font-size:.8rem;padding:.5rem .2rem}}

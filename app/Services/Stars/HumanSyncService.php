@@ -137,6 +137,7 @@ final class HumanSyncService
             'status' => 'confirmed', 'confirmed_at' => StarsClock::now(), 'decision_action_id' => $action,
             'transaction_id' => $tx, 'updated_at' => StarsClock::now(),
         ]);
+        Progress::refresh($class, $student->id, 'grades');
     }
 
     public function publish(Request $request, int $run): array

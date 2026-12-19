@@ -1,8 +1,12 @@
 <?php
 
 // Standalone, disposable MySQL only. Create synthetic classes, never change the pilot.
+use App\Services\Stars\Catalog;
 use App\Services\Stars\ClassAccess;
+use App\Services\Stars\Fireflies;
 use App\Services\Stars\LedgerService;
+use App\Services\Stars\Profile;
+use App\Services\Stars\Shop;
 use App\Services\Stars\StarsClock;
 use App\Services\Stars\TicketService;
 use App\Services\Stars\WheelAdapter;
@@ -50,8 +54,12 @@ if (isset($argv[1])) {
     }
     $request = wheelRequest($body, $token);
     try {
-        $result = $task === 'buy' ? app(TicketService::class)->buy($request, $id) : app(WheelService::class)->command($request, $id, 'spin');
-        echo $task === 'buy' ? 'ticket' : 'spin/'.$result['spin_id'];
+        echo match ($task) {
+            'buy' => app(TicketService::class)->buy($request, $id) ? 'ticket' : 'error',
+            'shop' => app(Shop::class)->buy($request) ? 'shop' : 'error',
+            'answer' => 'points/'.app(Fireflies::class)->play($request, $id)['points'],
+            'spin' => 'spin/'.app(WheelService::class)->command($request, $id, 'spin')['spin_id'],
+        };
     } catch (HttpExceptionInterface $e) {
         echo $e->getStatusCode();
     }
@@ -73,7 +81,7 @@ function raceWheel(array $input, ?CarbonImmutable $deadline = null): array
             ClassAccess::current(true);
             for ($i = 0; $i < 2; $i++) {
                 $worker = new Process([PHP_BINARY, __FILE__, 'worker']);
-                $worker->setInput(json_encode($input, JSON_THROW_ON_ERROR));
+                $worker->setInput(json_encode(isset($input['pair']) ? $input['pair'][$i] : $input, JSON_THROW_ON_ERROR));
                 $worker->start();
                 $workers[] = $worker;
             }
@@ -112,11 +120,12 @@ function raceWheel(array $input, ?CarbonImmutable $deadline = null): array
     }
 }
 
-foreach ([30, 47, 31] as $price) {
+foreach ([30, 47, 31, 35] as $price) {
     $late = $price === 31;
     $time = match ($price) {
         30 => '2026-12-21 13:59:59 UTC',
         47 => '2027-05-18 08:29:59 UTC',
+        35 => '2026-12-21 10:00:00 UTC',
         default => null,
     };
     Carbon::setTestNow($time);
@@ -135,6 +144,35 @@ foreach ([30, 47, 31] as $price) {
     [$student,$token] = StarsWheelFixture::student($class, random_int(10000, 99999999));
     app(LedgerService::class)->grant(wheelRequest(['students' => [$student], 'amount' => $price, 'note' => 'Race', 'confirmed' => 1]));
     $buy = ['quantity' => 1, 'version' => 1, 'ticket_price' => $price];
+    if ($price === 35) {
+        DB::transaction(function () use ($student) {
+            $locked = ClassAccess::current(true);
+            Catalog::seed($locked);
+            Profile::initialize($locked, $student);
+        });
+        $items = Shop::catalog($class, $class->activeStudents()->find($student))['items'];
+        $product = collect($items)->firstWhere('paid_price', 20);
+        $basket = ['items' => [['item_id' => $product['item_id'], 'quote' => $product['quote']]], 'total' => 20, 'balance' => 35];
+        $pair = raceWheel(['pair' => [[$bot, $time, 'buy', $exchange, $buy, $token], [$bot, $time, 'shop', 0, $basket, $token]]]);
+        $balance = $class->rows('students')->value('balance');
+        checkWheel($pair[0] === '409' && (($pair[1] === 'shop' && $balance === 15) || ($pair[1] === 'ticket' && $balance === 0))
+            && $class->rows('order_lines')->count() + $class->rows('tickets')->count() === 1, 'Checkout race');
+        echo 'PASS ticket vs shop, two waiters, '.implode(', ', $pair).", balance $balance\n";
+        $service = app(Fireflies::class);
+        $game = $service->play(wheelRequest([], $token));
+        for ($level = 1; $level <= 5; $level++) {
+            $answer = ['level' => $level, 'version' => $game['version'], 'positions' => $game['sequence']];
+            if ($level < 5) {
+                $game = $service->play(wheelRequest($answer, $token), $game['game']);
+            }
+        }
+        $pair = raceWheel([$bot, $time, 'answer', $game['game'], $answer, $token]);
+        checkWheel($pair === ['409', 'points/1'] && $class->rows('firefly_rewards')->count() === 1
+            && $class->rows('students')->value('balance') === $balance + 1 && $class->rows('transactions')->where('kind', 'firefly')->count() === 1, 'Weekly payout race');
+        echo "PASS level five, two waiters, one reward and one credit\n";
+
+        continue;
+    }
     $answers = raceWheel([$bot, $time, 'buy', $exchange, $buy, $token], $late ? $close : null);
     checkWheel($answers === ($late ? ['409', '409'] : ['409', 'ticket']), 'Unexpected purchases: '.implode(',', $answers));
     checkWheel($class->rows('tickets')->count() === ($late ? 0 : 1) && $class->rows('transactions')->where('kind', 'ticket')->count() === ($late ? 0 : 1)

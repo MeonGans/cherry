@@ -13,7 +13,8 @@ class Kernel extends ConsoleKernel
     protected function schedule(Schedule $schedule): void
     {
         if (config('stars.enabled')) {
-            $schedule->call(fn () => \App\Services\Stars\SemesterService::ensureCurrent())->everyMinute();
+            $schedule->call(fn () => app(\App\Services\Stars\Scheduling\StarsTick::class)->run())
+                ->name('stars:tick')->timezone(\App\Services\Stars\StarsClock::kyiv())->everyMinute()->withoutOverlapping(5);
         }
     }
 

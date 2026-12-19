@@ -26,6 +26,13 @@ Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(functio
     });
 
     Route::middleware(['web', 'admin.auth'])->group(function () {
+        Route::prefix('admin/shop')->controller(\App\Http\Controllers\Stars\Admin\ShopController::class)->group(function () {
+            Route::get('/', 'index')->name('shop');
+            Route::post('prices/{item}', 'price')->whereNumber('item')->name('price');
+            Route::post('discounts', 'discount')->name('discount');
+            Route::post('orders/{order}/refund', 'refund')->whereNumber('order')->name('refund');
+            Route::post('weeks', 'week')->name('week');
+        });
         Route::prefix('admin')->controller(WheelController::class)->group(function () {
             Route::get('settings', 'index')->name('settings');
             Route::get('wheel', 'index')->name('wheel');
@@ -54,6 +61,14 @@ Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(functio
         Route::get('app', 'app')->name('app');
         Route::post('mini/session', 'session')->name('session');
         Route::get('mini/me', 'me')->name('me');
+        Route::get('mini/profile', 'profile')->name('mini.profile');
+        Route::post('mini/profile', 'save')->name('mini.save');
+        Route::post('mini/shop', 'purchase')->name('mini.shop');
+        Route::post('mini/notifications', 'settings')->name('mini.notifications');
+        Route::post('mini/notices/{notice}/seen', 'seen')->whereNumber('notice')->name('mini.seen');
+        Route::post('mini/fireflies', 'start')->name('mini.start');
+        Route::post('mini/fireflies/{game}/answer', 'answer')->whereNumber('game')->name('mini.answer');
+        Route::post('mini/fireflies/{game}/exit', 'answer')->whereNumber('game')->name('mini.exit');
         Route::get('mini/history', 'history')->name('history');
         Route::get('mini/tickets', 'tickets')->name('tickets');
         Route::post('mini/exchanges/{exchange}/tickets', 'buy')->whereNumber('exchange')->name('buy');

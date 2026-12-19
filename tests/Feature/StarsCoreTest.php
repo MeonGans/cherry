@@ -227,6 +227,38 @@ class StarsCoreTest extends TestCase
         }
     }
 
+    public function test_progress_replay_and_combined_first_activation(): void
+    {
+        config(['stars.progress.subjects.5' => 'SYN01']);
+        $id = $this->prepare()['students'][0]['student_id'];
+        $this->send([8, 10, 'NA', 11, 12, 6]);
+        $this->assertSame(0, $this->class->rows('achievement_progress')->count());
+        $this->publish()->assertOk();
+        $this->assertSame(0, $this->class->rows('outbox')->count());
+        $first = $this->class->rows('achievement_progress')->where('badge_no', 5)->sole();
+        $this->assertSame(3, $first->peak_value);
+        $this->assertSame(0, $first->current_value);
+        $this->send([6]);
+        $revision = $this->class->rows('human_revisions')->where('status', 'pending')->sole();
+        $this->admin("human/revisions/$revision->id/decision", ['decision' => 'confirm'])->assertOk();
+        $preview = \App\Services\Stars\Progress::preview($this->class, $id);
+        $this->assertSame(0, $preview[11]['current_value']);
+        $this->assertSame(3, $preview[11]['peak_value']);
+        $this->assertSame($first->first_action_id, $preview[5]['first_action_id']);
+        $this->assertSame($first->first_met_at, $preview[10]['first_met_at']);
+        $this->assertSame(2, $preview[12]['current_value']);
+        $this->assertGreaterThan(2, $preview[12]['peak_value']);
+        $this->assertSame(0, $this->class->rows('achievement_awards')->count());
+        $this->webhook(1, 101, $this->codes[1])->assertOk();
+        $this->webhook(1, 101, $this->codes[1])->assertOk();
+        $box = $this->class->rows('outbox')->sole();
+        $this->assertSame('activation', $box->kind);
+        $msg = \App\Services\Stars\Scheduling\Message::build($this->class, $this->class->activeStudents()->find($id), $box);
+        $this->assertStringContainsString('семестр 1 · 2 ⭐', $msg['text']);
+        $this->assertStringNotContainsString('SYN01', $msg['text']);
+        Http::assertNothingSent();
+    }
+
     public function test_revision_decisions_and_zero_diff(): void
     {
         $this->prepare();

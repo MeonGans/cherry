@@ -2,6 +2,11 @@
 
 return [
     'reminder_evening_time' => '21:55',
+    'progress' => [
+        'version' => 1,
+        'subjects' => [2 => 'informatics', 3 => 'ukrainian', 4 => 'english', 5 => 'algebra', 6 => 'geometry', 7 => 'biology', 8 => 'history_ukraine', 9 => 'physical_education'],
+        'earned' => [12 => 100, 13 => 150, 14 => 300, 15 => 500, 16 => 1000],
+    ],
     'enabled' => env('STARS_ENABLED', false),
     'students' => env('STARS_STUDENTS_ENABLED', false),
     'outbound' => env('STARS_OUTBOUND_ENABLED', false),

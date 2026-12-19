@@ -38,7 +38,17 @@ final class TelegramClient
         $this->send('sendMessage', $body);
     }
 
-    private function send(string $method, array $body): void
+    public function deliver(array $body): array
+    {
+        $result = $this->send('sendMessage', $body);
+        if ($result['status'] === 'sent' && ! is_int($result['telegram_message_id'])) {
+            return ['status' => 'unknown', 'error_code' => 'missing_message_id'];
+        }
+
+        return $result;
+    }
+
+    private function send(string $method, array $body): array
     {
         $token = config('stars.token');
         abort_unless($token && in_array($method, ['sendMessage', 'setChatMenuButton'], true), 503);
@@ -46,11 +56,19 @@ final class TelegramClient
             $response = Http::asJson()->connectTimeout(3)->timeout(8)->withoutRedirecting()
                 ->post("https://api.telegram.org/bot{$token}/{$method}", $body);
             if ($response->successful() && $response->json('ok') === true) {
-                return;
+                return ['status' => 'sent', 'telegram_message_id' => $response->json('result.message_id')];
+            }
+            if ($response->json('error_code') === 429 && $response->json('ok') === false) {
+                return ['status' => 'ready', 'error_code' => 'rate_limit', 'retry' => max(1, (int) $response->json('parameters.retry_after', 60))];
+            }
+            if ($response->clientError() && $response->json('ok') === false) {
+                return ['status' => 'failed', 'error_code' => 'http_'.$response->status()];
             }
         } catch (Throwable) {
             // Never propagate a client exception containing the bot URL.
         }
         logger()->warning('Stars Telegram delivery failed', ['method' => $method]);
+
+        return ['status' => 'unknown', 'error_code' => 'no_confirmation'];
     }
 }

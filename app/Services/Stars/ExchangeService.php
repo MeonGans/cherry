@@ -50,7 +50,7 @@ final class ExchangeService
             $now = StarsClock::now();
             abort_unless($row->semester_id === $period->id && ($window->version ?? 0) === (int) $data['version']
                 && (! $window || $window->status === 'draft' || ($window->status === 'scheduled' && $now->format('Y-m-d H:i:s.u') < $window->opens_at)), 409);
-            $parse = fn ($date) => CarbonImmutable::parse($date, StarsClock::kyiv())->utc();
+            $parse = fn ($date) => StarsClock::parseLocal($date);
             $open = $parse($data['opens_at']);
             $close = $parse($data['closes_at']);
             $start = empty($data['wheel_starts_at']) ? null : $parse($data['wheel_starts_at']);
@@ -58,7 +58,7 @@ final class ExchangeService
                 && $close->gt($now) && (! $start || $start->gte($close)), 422);
             $remind = self::reminder($close);
             $fields = ['opens_at' => $open, 'closes_at' => $close, 'remind_at' => $remind,
-                'status' => $data['status'], 'ticket_price' => $data['ticket_price'], 'version' => $data['version'] + 1, 'updated_at' => $now];
+                'status' => $data['status'], 'ticket_price' => $data['ticket_price'], 'version' => $data['version'] + 1, 'reminder_done_at' => null, 'updated_at' => $now];
             if ($window) {
                 $class->rows('exchanges')->where('id', $window->id)->update($fields);
             } else {
@@ -69,15 +69,7 @@ final class ExchangeService
                 'status' => $data['status'] === 'scheduled' ? 'planned' : 'draft',
             ]);
             if (! $class->rows('collections')->where('code', "wheel/$event")->exists()) {
-                $series = $class->rows('collections')->insertGetId($class->fields() + [
-                    'kind' => 'wheel', 'code' => "wheel/$event", 'name' => $data['name'],
-                ]);
-                foreach (['avatar' => 'Аватар', 'frame' => 'Рамка', 'background' => 'Фон'] as $slot => $name) {
-                    $class->rows('items')->insert($class->fields() + [
-                        'collection_id' => $series, 'channel' => 'wheel', 'slot' => $slot, 'sku' => "wheel/$event/$slot",
-                        'name' => $name.' · '.($close->setTimezone(StarsClock::kyiv())->month === 12 ? 'Новорічна серія' : mb_substr($data['name'], 0, 100)),
-                    ]);
-                }
+                Catalog::wheel($class, $event, $data['name'], $close->setTimezone(StarsClock::kyiv())->month === 12);
             }
 
             return ['event_id' => $event, 'version' => $fields['version'], 'remind_at' => $remind->toIso8601String(),

@@ -16,6 +16,7 @@
         summary,button {cursor:pointer}
         p {overflow-wrap:anywhere}
     </style>
+    <link rel="stylesheet" href="/assets/stars/mini.css">
 </head>
 <body>
 <p id="status">Перевіряємо вхід…</p>
@@ -23,6 +24,42 @@
     <h1 id="title"></h1>
     <section><strong id="balance"></strong><div id="available"></div></section>
     <p id="note"></p>
+    <nav aria-label="Мій кабінет">
+        <button data-page="account">Профіль</button><button data-page="shop">Магазин</button>
+        <button data-page="games">Ігри</button><button data-page="wallet">Квитки й історія</button>
+    </nav>
+    <p id="feedback" role="status"></p>
+    <div id="wardrobe">
+        <div id="look" class="look"></div>
+        <div id="personal">
+            <p id="lifetime"></p>
+            <div id="awards"></div>
+            <details><summary>Налаштування сповіщень</summary>
+                <label><input id="notify_awards" type="checkbox"> Нарахування, виграші та коригування</label>
+                <label><input id="notify_tickets" type="checkbox"> Нагадування про квитки</label>
+                <button id="preferences">Зберегти налаштування</button>
+            </details>
+        </div>
+        <h2 id="catalog-title"></h2>
+        <div id="tabs"></div>
+        <div id="goods"></div>
+        <div id="cart"></div>
+        <button id="save">Зберегти вигляд</button> <button id="reset">Скинути примірку</button>
+    </div>
+    <div id="games" hidden>
+        <div class="forest">
+            <h2>Світлячки · Ліс духів</h2>
+            <p id="limit"></p>
+            <p id="signal" aria-live="polite">Запам’ятай спалахи й повтори їх у тому ж порядку.</p>
+            <div id="glade" hidden></div>
+            <button id="play">Грати</button> <button id="exit" hidden>Вийти</button>
+            <label><input type="checkbox" id="sound"> Звук</label>
+        </div>
+        @foreach(['Битва розумів','Битва за рифи','Робот-кур’єр'] as $game)
+            <div class="soon">{{ $game }} · В розробці</div>
+        @endforeach
+    </div>
+    <div id="wallet" hidden>
     <h2>Мої квитки</h2>
     <div id="tickets"></div>
     <button id="refresh">Оновити</button>
@@ -32,7 +69,9 @@
         <option value="all">Усі</option><option value="plus">Нарахування</option><option value="adjust">Коригування</option>
     </select>
     <div id="history"></div>
+    </div>
 </main>
+<script src="/assets/stars/mini.js"></script>
 <script>
 (async () => {
     const app = window.Telegram?.WebApp;
@@ -48,8 +87,17 @@
         parent.append(node);
         return node;
     };
-    let token, me;
+    let token, me, timer, closed=false;
+    function pause() {
+        closed=true;
+        main.hidden=true;
+        el('status').textContent='Оновлюємо Stars до 00:15 за Києвом. Потім відкрий кабінет ще раз через бота.';
+        mini.stop();
+    }
+    const mini = starsMini({el,api,add,load,failed});
     async function api(path, body, key) {
+        if (closed) throw Error('Перерва');
+        const start = performance.now();
         const response = await fetch('/stars/mini/' + path, {
             method: body ? 'POST' : 'GET', credentials:'omit', cache:'no-store', redirect:'error',
             headers: {...(body ? {'Content-Type':'application/json'} : {}), ...(token ? {Authorization: 'Bearer ' + token} : {}),
@@ -57,10 +105,18 @@
             body: body ? JSON.stringify(body) : undefined
         });
         const data = await response.json();
+        if (data.code==='maintenance' || response.status===503) pause();
+        const remaining = Number(response.headers.get('X-Stars-Break'))-Number(response.headers.get('X-Stars-Now'));
+        if (remaining>0 && !closed) {
+            clearTimeout(timer);
+            timer=setTimeout(pause, Math.max(0,remaining-(performance.now()-start)));
+        }
+        if (closed) throw Error('Перерва');
         if (!response.ok || data.drawing) throw Object.assign(Error(data.message), {drawing:data.drawing, status:response.status});
         return data;
     }
     function failed(error) {
+        if (closed) return;
         main.hidden = true;
         if (error.drawing) {
             el('status').textContent = error.message;
@@ -95,6 +151,7 @@
                 }
                 if (extra && d.streak_diff) add(row,'p','Серія '+sign(d.streak_diff)+' ⭐');
                 if (extra) for (const s of d.excluded || []) add(row,'p',s.title+' · вилучено '+sign(s.delta));
+                for (const line of d.lines || []) add(row,'p',line.name+' · '+line.base_price+' ⭐ −'+line.percent_off+'% · '+line.paid_price+' ⭐');
                 if (item.origin_id) add(row,'button','Початковий запис').onclick = () => history(item.origin_id);
             }
             if (!list.childElementCount) add(list,'p','Тут з’являться твої операції із зірками.');
@@ -170,8 +227,9 @@
         el('semester').add(new Option('Весь період','all'));
         el('semester').value = me.semester;
         el('semester').onchange = el('filter').onchange = () => history();
+        await mini.refresh();
         await tickets();
-        main.hidden = false;
+        main.hidden = closed;
         const id = new URLSearchParams(location.search).get('transaction_id');
         await history(/^[1-9][0-9]*$/.test(id) ? id : null);
     }
@@ -180,6 +238,12 @@
         if (!app?.initData) throw Error('Потрібен вхід у Telegram.');
         ({token} = await api('session', {initData:app.initData}));
         el('refresh').onclick = () => load().catch(failed);
+        document.addEventListener('visibilitychange', async () => {
+            main.hidden=true;
+            if (!document.hidden && !closed) {
+                try { await api('me'); main.hidden=closed; } catch(error) { failed(error); }
+            }
+        });
         await load();
     } catch(error) { failed(error); }
 })();
