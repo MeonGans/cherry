@@ -6,7 +6,8 @@
 @endphp
 <div class="space-y-5">
     @unless($settings)
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
+            @if($event)<a class="btn btn-outline-primary" href="{{ route('stars.rehearsal',$event->id) }}">Репетиція колеса</a>@endif
             <a class="btn btn-primary" href="{{ route('stars.products',['event'=>$event?->id]) }}">Фізичні товари</a>
             @if($event)<a class="btn" href="#prizes">Призовий фонд</a><a class="btn" href="#tickets">Квитки та виграші</a>@endif
         </div>
@@ -61,7 +62,7 @@
                         <button class="btn btn-primary" name="status" value="scheduled">Запланувати обмін</button>
                     @endif
                 </fieldset>
-                <p>Після відкриття час і ціну зафіксовано. Початок Колеса має бути не раніше закриття обміну.</p>
+                <p>Після відкриття час і ціну зафіксовано. Колесо запускається вручну після закриття обміну. За бажанням можна вказати пізніший час, до якого запуск буде заблоковано.</p>
                 <p class="text-danger" id="early-reminder" @if(!$window || $window->remind_at >= $window->opens_at) hidden @endif>Нагадування раніше відкриття. Його буде пропущено.</p>
             </form>
             @if($editable)

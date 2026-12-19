@@ -165,9 +165,15 @@
     const local = date => new Date(date).toLocaleString('uk-UA',{timeZone:kyiv});
     let pending;
     async function tickets() {
-        const {offer,tickets} = await api('tickets');
+        const {offer,tickets,rehearsal} = await api('tickets');
         const box = el('tickets');
         box.replaceChildren();
+        if (rehearsal) {
+            const demo = add(box,'div','');
+            add(demo,'strong','РЕПЕТИЦІЯ · Тестовий квиток №'+rehearsal.number);
+            add(demo,'p',rehearsal.label ? 'Тестовий виграш · '+rehearsal.label+(rehearsal.claimed ? ' · Видачу підтверджено' : '') : 'Очікуємо результат');
+            add(demo,'p','Справжні квитки, баланс і призи не змінюються.');
+        }
         if (offer) {
             add(box,'strong',offer.event+' · '+offer.ticket_price+' ⭐ за квиток');
             add(box,'p','Оформлено '+offer.count+' · ще можна купити '+offer.available);

@@ -37,12 +37,16 @@ final class ProjectorController
 
     public function screen(Request $request, int $event, FortuneReel $reel)
     {
-        $screen = $this->state($request, $event);
+        return self::render($this->state($request, $event), route('stars.state', $event), $reel);
+    }
+
+    public static function render(array $screen, string $stateUrl, FortuneReel $reel)
+    {
         $result = $screen['result'];
         $target = $result['target'] ?? FortuneReel::TARGET_START_INDEX;
 
         return view('fortune-two', [
-            'screen' => $screen, 'stateUrl' => route('stars.state', $event), 'selectedCount' => 1,
+            'screen' => $screen, 'stateUrl' => $stateUrl, 'selectedCount' => 1,
             'canSpin' => (bool) $result, 'visibleSlots' => FortuneReel::VISIBLE_SLOTS, 'targetStartIndex' => $target,
             'arrowSlotIndexes' => $reel->arrowSlotIndexes(1), 'reelItems' => $result['sectors'] ?? [],
             'prizes' => collect($result ? [['name' => $result['label'], 'image_url' => $result['sectors'][$target]['image_url']]] : []),

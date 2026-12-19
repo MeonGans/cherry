@@ -733,6 +733,7 @@
 
     <div class="fortune2-status-zone">
         @isset($screen)
+            @if($screen['rehearsal'] ?? false)<strong style="background:#fcd34d;color:#312e81;padding:4px 12px;border-radius:8px">РЕПЕТИЦІЯ</strong>@endif
             @if($nowPlaying = $screen['current'])
                 <strong>Зараз · №{{ $nowPlaying['number'] }} · {{ $nowPlaying['alias'] }}</strong>
                 @if($upNext = $screen['next'])

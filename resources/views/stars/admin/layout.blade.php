@@ -10,7 +10,7 @@
         'settings' => ['Налаштування', 'M3 7h3m5 0h10 M3 17h10m5 0h3 M11 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0 M18 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0'],
     ];
     $active = match(request()->route()->getName()) {
-        'stars.products' => 'wheel',
+        'stars.products', 'stars.rehearsal' => 'wheel',
         'stars.token' => 'settings',
         default => Illuminate\Support\Str::after(request()->route()->getName(), 'stars.'),
     };

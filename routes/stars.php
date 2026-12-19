@@ -7,6 +7,7 @@ use App\Http\Controllers\Stars\Bot\WebhookController;
 use App\Http\Controllers\Stars\Human\SyncController;
 use App\Http\Controllers\Stars\Mini\AccountController;
 use App\Http\Controllers\Stars\Wheel\ProjectorController;
+use App\Http\Controllers\Stars\Wheel\RehearsalController;
 use App\Http\Controllers\Stars\Wheel\WheelController;
 use App\Services\Stars\Access\Module;
 use Illuminate\Support\Facades\Route;
@@ -40,6 +41,12 @@ Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(functio
             Route::post('discounts', 'discount')->name('discount');
             Route::post('orders/{order}/refund', 'refund')->whereNumber('order')->name('refund');
             Route::post('weeks', 'week')->name('week');
+        });
+        Route::prefix('wheel/rehearsal/{event}')->where(['event' => '[0-9]+'])->controller(RehearsalController::class)->group(function () {
+            Route::get('/', 'index')->name('rehearsal');
+            Route::get('screen', 'screen')->name('rehearsal.screen');
+            Route::get('state', 'state')->name('rehearsal.state');
+            Route::post('{step}', 'update')->whereIn('step', ['start', 'spin', 'shown', 'claim', 'finish'])->name('rehearsal.update');
         });
         Route::controller(WheelController::class)->group(function () {
             Route::get('settings', 'index')->name('settings');

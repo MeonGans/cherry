@@ -13,6 +13,7 @@ use App\Services\Stars\SemesterService;
 use App\Services\Stars\Shop;
 use App\Services\Stars\StarsClock;
 use App\Services\Stars\TicketService;
+use App\Services\Stars\WheelRehearsal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -55,9 +56,10 @@ final class AccountController
         return $tickets->buy($request, $exchange);
     }
 
-    public function tickets(Request $request, TicketService $tickets)
+    public function tickets(Request $request, TicketService $tickets, WheelRehearsal $rehearsal)
     {
-        return $this->read($request, [$tickets, 'history']);
+        return $this->read($request, fn ($class, $owner) => $tickets->history($class, $owner)
+            + $rehearsal->studentView($class, $owner->id));
     }
 
     public function me(Request $request)

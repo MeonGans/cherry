@@ -117,11 +117,16 @@ final class WheelAdapter
         });
     }
 
-    public function reserve(SchoolClass $class, int $event, int $student): array
+    public function rehearse(SchoolClass $class, int $event, int $student): array
     {
-        abort_unless(DB::transactionLevel() && (new Product)->getConnection() === DB::connection(), 409);
-        $stock = $this->stock($class, $event, true)->keyBy('id');
-        $owned = $class->rows('inventory')->where('student_id', $student)->whereNull('revoked_at')->lockForUpdate()->pluck('item_id');
+        return $this->draw($class, $event, $student, false)[2];
+    }
+
+    private function draw(SchoolClass $class, int $event, int $student, bool $lock): array
+    {
+        $stock = $this->stock($class, $event, $lock)->keyBy('id');
+        $inventory = $class->rows('inventory')->where('student_id', $student)->whereNull('revoked_at');
+        $owned = ($lock ? $inventory->lockForUpdate() : $inventory)->pluck('item_id');
         $items = $this->series($class, $event)->whereIn('id', $class->rows('chest_items')->where('event_id', $event)->select('item_id'))
             ->whereNotIn('id', $owned)->whereNotIn('id', $class->rows('spins')->where('student_id', $student)->whereNotNull('item_id')->select('item_id'))->get();
         $pool = $stock->filter(fn ($p) => $p->is_enabled && $p->quantity > 0 && ($p->kind !== 'chest' || $items->isNotEmpty()))->values();
@@ -132,6 +137,16 @@ final class WheelAdapter
         $sectors = $this->reel->buildReelItems($pool, $winners)->map(fn ($p) => [
             'name' => $p->label, 'image_url' => $p->image,
         ])->all();
+
+        return [$winner, $item, ['version' => 1, 'kind' => $winner->kind, 'label' => $item?->name ?? $winner->label,
+            'target' => FortuneReel::TARGET_START_INDEX, 'sectors' => $sectors]];
+    }
+
+    public function reserve(SchoolClass $class, int $event, int $student): array
+    {
+        abort_unless(DB::transactionLevel() && (new Product)->getConnection() === DB::connection(), 409);
+        $draw = $this->draw($class, $event, $student, true);
+        $winner = $draw[0];
         if ($winner->kind === 'physical') {
             $changed = $class->rows('product_allocations')->where('event_id', $event)->where('prize_id', $winner->id)
                 ->where('quantity', '>', 0)->decrement('quantity');
@@ -143,7 +158,6 @@ final class WheelAdapter
         }
         abort_unless($changed === 1, 409);
 
-        return [$winner, $item, ['version' => 1, 'kind' => $winner->kind, 'label' => $item?->name ?? $winner->label,
-            'target' => FortuneReel::TARGET_START_INDEX, 'sectors' => $sectors]];
+        return $draw;
     }
 }

@@ -102,6 +102,70 @@ final class StarsWheelTest extends TestCase
         return ['ticket_id' => $this->class->rows('tickets')->where('status', 'current')->sole()->id];
     }
 
+    public function test_manual_start_without_wheel_time(): void
+    {
+        $this->class->rows('wheel_events')->where('id', $this->event)->update(['wheel_starts_at' => null]);
+        $this->admin('start')->assertConflict();
+        $this->start(1);
+        $this->assertNotEmpty($this->current());
+    }
+
+    public function test_rehearsal_is_private_and_does_not_write_stars_data(): void
+    {
+        [, $other] = StarsWheelFixture::student($this->class, 2);
+        $this->grant(30);
+        $this->buy(1)->assertOk();
+        $this->admin('prizes', ['kind' => 'stars', 'stars_amount' => 50, 'quantity' => 1])->assertOk();
+        $path = "wheel/rehearsal/$this->event";
+        $url = self::ROOT.'admin/'.$path;
+        $writes = [];
+        DB::listen(function ($query) use (&$writes) {
+            if (preg_match('/^(insert|update|delete|replace).*stars_/i', $query->sql)) {
+                $writes[] = $query->sql;
+            }
+        });
+        $this->get($url)->assertOk()->assertSee('Secret Name 1');
+        $this->admin("/$path/start", ['student_id' => 999999])->assertNotFound();
+        $this->admin("/$path/start", ['student_id' => $this->student])->assertRedirect();
+        $run = ['run' => $this->get($url)->assertOk()->viewData('run')['id']];
+        $this->getJson("$url/state")->assertJsonPath('current.alias', 'Alias 1')->assertJsonPath('current.number', 1);
+        $this->admin("/$path/spin", $run)->assertRedirect();
+        $this->admin("/$path/spin", $run)->assertConflict();
+        $this->get("$url/screen")->assertOk()->assertSee('РЕПЕТИЦІЯ')->assertDontSee('Secret Name');
+        $this->getJson("$url/state")->assertJsonPath('result.label', '50 ⭐');
+        $this->mini('tickets')->assertJsonPath('rehearsal.label', null);
+        $this->admin("/$path/shown", $run)->assertRedirect();
+        $this->admin("/$path/claim", $run)->assertRedirect();
+        $this->mini('tickets')->assertJsonPath('rehearsal.claimed', true)->assertJsonPath('rehearsal.label', '50 ⭐');
+        $this->getJson(self::ROOT.'mini/tickets', ['Authorization' => 'Bearer '.$other])->assertOk()->assertJsonMissingPath('rehearsal');
+        $this->admin("/$path/finish", $run)->assertRedirect();
+        $this->mini('tickets')->assertOk()->assertJsonMissingPath('rehearsal');
+        $this->getJson("$url/state")->assertJsonPath('finished', true);
+        $this->assertSame([], $writes);
+        $this->at('16:00:00');
+        $this->admin('start')->assertOk();
+        $this->admin('spin', $this->current())->assertOk()->assertJsonPath('result.label', '50 ⭐');
+    }
+
+    public function test_temporary_ticket_expiry_and_stale_controls(): void
+    {
+        $path = "wheel/rehearsal/$this->event";
+        $url = self::ROOT.'admin/'.$path;
+        $student = ['student_id' => $this->student];
+        $this->admin("/$path/start", $student)->assertRedirect();
+        $old = ['run' => $this->get($url)->viewData('run')['id']];
+        $this->getJson("$url/state")->assertJsonPath('current.number', 'Т-1');
+        $this->admin("/$path/spin", $old)->assertUnprocessable();
+        $this->admin("/$path/start", $student)->assertConflict();
+        $this->travel(61)->minutes();
+        $this->getJson("$url/state")->assertJsonPath('current', null)->assertJsonPath('finished', true);
+        $this->admin("/$path/start", $student)->assertRedirect();
+        $this->admin("/$path/finish", $old)->assertConflict();
+        $this->getJson("$url/state")->assertJsonPath('finished', false);
+        $this->assertSame(0, $this->class->rows('tickets')->count());
+        $this->assertSame('scheduled', $this->class->rows('exchanges')->value('status'));
+    }
+
     public function test_close_replay_limits_correction_and_next_event(): void
     {
         $this->grant(180);
