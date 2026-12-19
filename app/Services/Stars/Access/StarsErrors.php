@@ -11,6 +11,15 @@ use Throwable;
 
 final class StarsErrors
 {
+    public static function requestId(Request $request): string
+    {
+        if (! $request->attributes->has('stars_request_id')) {
+            $request->attributes->set('stars_request_id', (string) Str::uuid());
+        }
+
+        return $request->attributes->get('stars_request_id');
+    }
+
     public static function render(Throwable $e, Request $request)
     {
         if (! $request->is('stars/*')) {
@@ -42,7 +51,7 @@ final class StarsErrors
         if ($status === 422 && $e->getMessage() === 'stock_shortage') {
             $message = 'Перевірте залишок товару й резерв інших заходів.';
         }
-        $body = ['code' => $code, 'message' => $message, 'request_id' => (string) Str::uuid()];
+        $body = ['code' => $code, 'message' => $message, 'request_id' => self::requestId($request)];
         if ($request->is('stars/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
             if ($request->routeIs('stars.products.*')) {
                 return redirect()->route('stars.products', $request->only('event'))->withErrors([$message]);
@@ -55,7 +64,7 @@ final class StarsErrors
             }
 
             $route = match (true) {
-                $request->routeIs('stars.import', 'stars.rebind') => 'stars.students',
+                $request->routeIs('stars.import', 'stars.rebind', 'stars.pending') => 'stars.students',
                 $request->routeIs('stars.decision', 'stars.grant') => 'stars.ledger',
                 $request->routeIs('stars.file', 'stars.publish', 'stars.toggle') => 'stars.learning',
                 $request->routeIs('stars.token') => 'stars.settings',

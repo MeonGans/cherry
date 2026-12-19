@@ -227,10 +227,31 @@ class StarsCoreTest extends TestCase
         }
     }
 
+    public function test_stars_failure_has_the_same_private_log_and_response_identifier(): void
+    {
+        $logged = [];
+        \Illuminate\Support\Facades\Log::listen(function ($event) use (&$logged) {
+            if ($event->message === 'Stars request failed') {
+                $logged = $event->context;
+            }
+        });
+        \Illuminate\Support\Facades\Route::get('stars/test-error', function () {
+            throw new \ErrorException('file_put_contents(private-error-marker): Failed to open stream: Permission denied');
+        })->name('stars.test-error');
+        $response = $this->get(self::ROOT.'test-error')->assertStatus(500)->assertJsonPath('code', 'unavailable')
+            ->assertDontSee('private-error-marker');
+        $this->assertTrue(Str::isUuid($response->json('request_id')));
+        $this->assertSame($response->json('request_id'), $logged['request_id']);
+        $this->assertSame('stars.test-error', $logged['route']);
+        $this->assertSame('permission_denied', $logged['write_failure']);
+        $this->assertStringNotContainsString('private-error-marker', json_encode($logged));
+    }
+
     public function test_release_file_preview_and_closed_bot_replay(): void
     {
         config(['stars.students' => false]);
         $this->withSession(['admin_logged_in' => true])->get(self::ROOT.'admin/students')->assertOk()->assertSee('Перевірити список');
+        $this->get(self::ROOT.'admin/learning')->assertOk()->assertSee('Звірка HUMAN');
         $data = $this->roster(30, 15);
         foreach ($data['students'] as $i => &$row) {
             $row['alias'] = 'Test '.($i + 1);
