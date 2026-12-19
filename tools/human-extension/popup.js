@@ -133,7 +133,7 @@ function initPopup() {
       resetSync();
       set('result',(response.status==='preview'?'Попередній розрахунок. ':'Синхронізацію завершено. ')+
          'Зараховано учням · '+response.credited_count+'. Без змін · '+response.unchanged_count+'. На перевірці · '+response.review_count+'.');
-      byId('reviewLink').href='https://cherry.camp/stars/admin/learning?run='+new URL(response.review_url).searchParams.get('run');
+      byId('reviewLink').href='https://run.cherry.camp/stars/admin/learning?run='+encodeURIComponent(new URL(response.review_url).searchParams.get('run'));
       show('reviewLink',true);
     } catch(e) {
       set('result',e.message);

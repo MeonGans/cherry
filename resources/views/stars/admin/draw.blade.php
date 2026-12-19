@@ -42,8 +42,8 @@
     </div>
 </section>
 <section class="panel space-y-3">
-    <h2 class="text-lg font-semibold">Призи · доступно квитків {{ $tickets->whereIn('status',['issued','current','next'])->count() }} · пропущено {{ $tickets->where('status','skipped')->count() }}</h2>
-    <p>Для фізичного призу виберіть зразок CherryCamp і задайте окрему кількість для Stars.</p>
+    <h2 id="prizes" class="text-lg font-semibold">Призи · доступно квитків {{ $tickets->whereIn('status',['issued','current','next'])->count() }} · пропущено {{ $tickets->where('status','skipped')->count() }}</h2>
+    <p>Для фізичного призу виберіть товар із <a href="{{ route('stars.products', ['event'=>$id]) }}">каталогу Stars</a>. Після завершення заходу невикористані одиниці знову доступні.</p>
     @unless($finished)
         <form class="flex flex-wrap items-end gap-3" method="post" action="{{ route('stars.prizes',$id) }}">
             @include('stars.admin.key')
@@ -53,7 +53,7 @@
                 <option value="">Оберіть товар</option>
                 @foreach($products as $product)
                     @unless(isset($units['physical/'.$product->id]))
-                        <option value="{{ $product->id }}">{{ $product->name }}</option>
+                        <option value="{{ $product->id }}">{{ $product->name }} · доступно {{ $product->quantity - $product->reserved }}</option>
                     @endunless
                 @endforeach
             </select></label>
@@ -96,7 +96,7 @@
     </x-product-table>
 </section>
 <section class="panel table-responsive">
-    <h2 class="text-lg font-semibold">Квитки · {{ $tickets->count() }}</h2>
+    <h2 class="text-lg font-semibold" id="tickets">Квитки · {{ $tickets->count() }}</h2>
     <table class="table-hover table">
         <thead><tr><th>Квиток</th><th>Сплачено</th><th>Стан</th><th>Приз</th><th>Дії</th></tr></thead>
         <tbody>
@@ -115,7 +115,7 @@
                             Очікує вручення <button class="btn btn-primary btn-sm">Забрати</button>
                         </form>
                     @elseif($event->status === 'planned' && $ticket->status === 'issued')
-                        <form method="post" action="{{ route('stars.void',[$id,$ticket->id]) }}" onsubmit="return confirm('Скасувати квиток і повернути зірки?')">
+                        <form method="post" action="{{ route('stars.void',[$id,$ticket->id]) }}" data-confirm="Скасувати квиток №{{ $ticket->ticket_no }} і повернути зірки?">
                             @include('stars.admin.key')
                             <input class="form-input" name="reason" required placeholder="Причина виправлення">
                             <button class="btn btn-outline-danger btn-sm">Скасувати квиток</button>

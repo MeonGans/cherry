@@ -1,18 +1,12 @@
 @extends('layouts.app')
 
 @section('content')
-    @isset($starsWheel)
-        @include('stars.admin.wheel')
-    @else
     <div class="panel">
         <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
             <div>
                 <h5 class="text-lg font-semibold dark:text-white-light">Товари</h5>
                 <p class="text-sm text-white-dark">Керуйте призами, які потрапляють у Колесо фортуни.</p>
             </div>
-            @if(config('stars.enabled'))
-                <a href="{{ route('stars.wheel') }}" class="btn btn-outline-primary">Колесо Stars</a>
-            @endif
             <a href="{{ route('products.create') }}" class="btn btn-primary">Додати товар</a>
         </div>
 
@@ -124,5 +118,4 @@
             </div>
         </div>
     </div>
-    @endisset
 @endsection

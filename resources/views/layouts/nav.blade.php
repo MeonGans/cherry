@@ -180,7 +180,7 @@
 
                 @if(config('stars.enabled') && session('admin_logged_in'))
                     <li class="nav-item">
-                        <a href="{{ route('stars.admin') }}" class="nav-link group {{ request()->routeIs('stars.*') ? 'active' : '' }}">⭐ Stars</a>
+                        <a href="{{ route('stars.admin') }}" class="nav-link group {{ request()->routeIs('stars.*') ? 'active' : '' }}">⭐ Stars 2.0</a>
                     </li>
                 @endif
                 @foreach($menuGroups as $group)

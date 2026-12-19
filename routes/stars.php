@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Stars\Admin\ProductController;
+use App\Http\Controllers\Stars\Admin\ShopController;
 use App\Http\Controllers\Stars\Admin\StarsController;
 use App\Http\Controllers\Stars\Bot\WebhookController;
 use App\Http\Controllers\Stars\Human\SyncController;
@@ -10,30 +12,35 @@ use App\Services\Stars\Access\Module;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(function () {
-    Route::prefix('admin')->middleware(['web', 'admin.auth'])->controller(StarsController::class)->group(function () {
-        Route::get('/', 'index')->name('admin');
-        foreach (['students', 'learning', 'ledger'] as $page) {
-            Route::get($page, 'index')->name($page);
-        }
-        Route::match(['post', 'delete'], 'sync-token', 'token')->name('token');
-        Route::post('students/import', 'import')->name('import');
-        Route::post('students/{student}/rebind', 'rebind')->whereNumber('student')->name('rebind');
-        Route::post('human/file', 'file')->name('file');
-        Route::put('human/courses/{course}', 'toggle')->whereNumber('course')->name('toggle');
-        Route::post('human/runs/{run}/publish', 'publish')->whereNumber('run')->name('publish');
-        Route::post('human/revisions/{revision}/decision', 'decision')->whereNumber('revision')->name('decision');
-        Route::post('ledger/grants', 'grant')->name('grant');
-    });
-
-    Route::middleware(['web', 'admin.auth'])->group(function () {
-        Route::prefix('admin/shop')->controller(\App\Http\Controllers\Stars\Admin\ShopController::class)->group(function () {
+    Route::prefix('admin')->middleware(['web', 'admin.auth'])->group(function () {
+        Route::controller(StarsController::class)->group(function () {
+            Route::get('/', 'index')->name('admin');
+            foreach (['students', 'learning', 'ledger'] as $page) {
+                Route::get($page, 'index')->name($page);
+            }
+            Route::match(['post', 'delete'], 'sync-token', 'token')->name('token');
+            Route::post('students/import', 'import')->name('import');
+            Route::post('students/{student}/rebind', 'rebind')->whereNumber('student')->name('rebind');
+            Route::post('human/file', 'file')->name('file');
+            Route::put('human/courses/{course}', 'toggle')->whereNumber('course')->name('toggle');
+            Route::post('human/runs/{run}/publish', 'publish')->whereNumber('run')->name('publish');
+            Route::post('human/revisions/{revision}/decision', 'decision')->whereNumber('revision')->name('decision');
+            Route::post('ledger/grants', 'grant')->name('grant');
+        });
+        Route::get('games', [ShopController::class, 'games'])->name('games');
+        Route::prefix('wheel/products')->controller(ProductController::class)->group(function () {
+            Route::get('/', 'index')->name('products');
+            Route::post('/', 'store')->name('products.store');
+            Route::put('{product}', 'update')->whereNumber('product')->name('products.update');
+        });
+        Route::prefix('shop')->controller(ShopController::class)->group(function () {
             Route::get('/', 'index')->name('shop');
             Route::post('prices/{item}', 'price')->whereNumber('item')->name('price');
             Route::post('discounts', 'discount')->name('discount');
             Route::post('orders/{order}/refund', 'refund')->whereNumber('order')->name('refund');
             Route::post('weeks', 'week')->name('week');
         });
-        Route::prefix('admin')->controller(WheelController::class)->group(function () {
+        Route::controller(WheelController::class)->group(function () {
             Route::get('settings', 'index')->name('settings');
             Route::get('wheel', 'index')->name('wheel');
             Route::get('wheel/reminder', 'reminder')->name('reminder');
@@ -47,6 +54,9 @@ Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(functio
                 Route::post('{command}', 'command')->whereIn('command', ['start', 'skip', 'spin', 'shown', 'finish'])->name('command');
             });
         });
+    });
+
+    Route::middleware(['web', 'admin.auth'])->group(function () {
         Route::get('wheel/{event}/screen', [ProjectorController::class, 'screen'])->whereNumber('event')->name('screen');
         Route::get('wheel/{event}/state', [ProjectorController::class, 'state'])->whereNumber('event')->name('state');
     });

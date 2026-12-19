@@ -1,17 +1,21 @@
+@extends('stars.admin.layout')
+@section('content')
 @php
     $local = fn ($value) => $value ? \Carbon\CarbonImmutable::parse($value, 'UTC')->setTimezone(\App\Services\Stars\StarsClock::kyiv())->format('Y-m-d\TH:i') : '';
     $section = $settings ? 'settings' : 'wheel';
 @endphp
 <div class="space-y-5">
-    <nav class="flex flex-wrap gap-2">
-        @foreach(['admin'=>'Огляд Stars','wheel'=>'Колесо','settings'=>'Налаштування'] as $key => $title)
-            <a class="btn {{ $key === $section ? 'btn-primary' : 'btn-outline-primary' }}" href="{{ route('stars.'.$key, ['event'=>$event?->id]) }}">{{ $title }}</a>
-        @endforeach
-        <a href="{{ route('products.index') }}" class="btn btn-outline-primary">Товари CherryCamp</a>
-    </nav>
-    @if(session('success'))<div class="panel text-success">{{ session('success') }}</div>@endif
-    @if($errors->any())<div class="panel text-danger">{{ $errors->first() }}</div>@endif
+    @unless($settings)
+        <div class="flex gap-2">
+            <a class="btn btn-primary" href="{{ route('stars.products',['event'=>$event?->id]) }}">Фізичні товари</a>
+            @if($event)<a class="btn" href="#prizes">Призовий фонд</a><a class="btn" href="#tickets">Квитки та виграші</a>@endif
+        </div>
+    @endunless
     @if($settings)
+        <section class="panel space-y-2">
+            <h2>Доступ і сповіщення</h2>
+            <p>Кабінет учня {{ config('stars.students') ? 'відкритий' : 'закритий' }}. Відправлення {{ config('stars.outbound') ? 'увімкнено' : 'вимкнено' }}.</p>
+        </section>
         <section class="panel space-y-3">
             <h2 class="text-lg font-semibold">Токен розширення HUMAN</h2>
             @include('stars.admin.token-controls')
@@ -89,3 +93,5 @@
         @endif
     @endif
 </div>
+
+@endsection

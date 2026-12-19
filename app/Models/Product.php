@@ -11,14 +11,6 @@ class Product extends Model
 
     protected $fillable = ['name', 'quantity', 'value', 'image_path'];
 
-    protected static function booted(): void
-    {
-        // Also protects route binding, bulk edits and both public catch handlers.
-        if (\Illuminate\Support\Facades\Schema::hasColumn('products', 'stars_event_id')) {
-            static::addGlobalScope('camp', fn ($query) => $query->whereNull('stars_event_id'));
-        }
-    }
-
     public function getImageUrlAttribute(): string
     {
         return asset($this->imagePath());

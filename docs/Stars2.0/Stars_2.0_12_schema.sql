@@ -179,7 +179,7 @@ CREATE TABLE `stars_semesters` (
   CONSTRAINT `fk_stars_09_1` FOREIGN KEY (`class_id`) REFERENCES `stars_classes` (`class_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Один захід Колеса на семестр. Прив’язку до фактичної моделі CherryCamp уточнити під час інтеграції.
+-- Один захід Колеса на семестр. Захід належить класу Stars.
 CREATE TABLE `stars_wheel_events` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `class_id` BIGINT UNSIGNED NOT NULL,
@@ -551,7 +551,7 @@ CREATE TABLE `stars_order_lines` (
   CONSTRAINT `ck_stars_22_2` CHECK (paid_price > 0 AND paid_price <= base_price)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Прив’язка до призової позиції CherryCamp. Якщо залишком керує CherryCamp, remaining_qty завжди NULL.
+-- Фізичні призи використовують stars_product_allocations. Для них remaining_qty завжди NULL.
 CREATE TABLE `stars_wheel_prizes` (
   `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   `class_id` BIGINT UNSIGNED NOT NULL,
@@ -576,8 +576,8 @@ CREATE TABLE `stars_wheel_prizes` (
   CONSTRAINT `fk_stars_23_2` FOREIGN KEY (`class_id`, `event_id`) REFERENCES `stars_wheel_events` (`class_id`, `id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `ck_stars_23_1` CHECK (kind IN ('physical', 'stars', 'chest')),
   CONSTRAINT `ck_stars_23_2` CHECK ((kind = 'stars' AND stars_amount IS NOT NULL AND stars_amount IN (30,50,100)) OR (kind <> 'stars' AND stars_amount IS NULL)),
-  CONSTRAINT `ck_stars_23_3` CHECK (remaining_qty IS NULL OR remaining_qty <= initial_qty),
-  CONSTRAINT `ck_stars_23_4` CHECK (native_prize_key IS NOT NULL OR remaining_qty IS NOT NULL),
+  CONSTRAINT `ck_stars_23_3` CHECK (remaining_qty IS NULL OR remaining_qty >= 0),
+  CONSTRAINT `ck_stars_23_4` CHECK ((kind = 'physical' AND native_prize_key IS NOT NULL AND remaining_qty IS NULL) OR (kind <> 'physical' AND native_prize_key IS NULL AND remaining_qty IS NOT NULL)),
   CONSTRAINT `ck_stars_23_5` CHECK (is_enabled IN (0, 1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
@@ -965,4 +965,31 @@ CREATE TABLE `stars_notices` (
   CONSTRAINT `fk_stars_36_2` FOREIGN KEY (`class_id`, `student_id`) REFERENCES `stars_memberships` (`class_id`, `student_id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `fk_stars_36_3` FOREIGN KEY (`class_id`, `action_id`) REFERENCES `stars_actions` (`class_id`, `id`) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT `fk_stars_36_4` FOREIGN KEY (`class_id`, `outbox_id`, `student_id`) REFERENCES `stars_outbox` (`class_id`, `id`, `student_id`) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Окремий склад Stars, міграція 000009
+CREATE TABLE stars_products (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    class_id BIGINT UNSIGNED NOT NULL,
+    name VARCHAR(255) NOT NULL,
+    quantity INT UNSIGNED NOT NULL CHECK (quantity >= 0),
+    value DECIMAL(8,2) NOT NULL,
+    image_path VARCHAR(255) NULL,
+    version INT UNSIGNED NOT NULL DEFAULT 1,
+    created_at DATETIME NULL,
+    updated_at DATETIME NULL,
+    UNIQUE (class_id, id),
+    FOREIGN KEY (class_id) REFERENCES stars_classes (class_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE stars_product_allocations (
+    class_id BIGINT UNSIGNED NOT NULL,
+    event_id BIGINT UNSIGNED NOT NULL,
+    prize_id BIGINT UNSIGNED NOT NULL,
+    product_id BIGINT UNSIGNED NOT NULL,
+    quantity INT UNSIGNED NOT NULL CHECK (quantity >= 0),
+    PRIMARY KEY (class_id, event_id, prize_id),
+    UNIQUE (class_id, event_id, product_id),
+    FOREIGN KEY (class_id, event_id, prize_id) REFERENCES stars_wheel_prizes (class_id, event_id, id),
+    FOREIGN KEY (class_id, product_id) REFERENCES stars_products (class_id, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

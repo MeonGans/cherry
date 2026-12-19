@@ -31,7 +31,8 @@ test('0.4 retains mark order and excludes all disabled subgroups locally', () =>
 
 test('worker allows only popup messages and two HTTPS endpoints, without cookies', async () => {
   const manifest = JSON.parse(read('manifest.json'));
-  assert.deepEqual(manifest.host_permissions,['https://cherry.camp/stars/api/human/*']);
+  assert.deepEqual(manifest.host_permissions,['https://run.cherry.camp/stars/api/human/*']);
+  assert.ok(read('popup.js').includes('https://run.cherry.camp/stars/admin/learning?run='));
   let listener;
   const calls=[], storage={};
   const url='chrome-extension://test/popup.html';
@@ -51,7 +52,7 @@ test('worker allows only popup messages and two HTTPS endpoints, without cookies
   assert.ok((await send({type:'forget'})).ok);
   assert.ok(!(await send({type:'context'})).ok);
   assert.deepEqual(calls.map(([url,p])=>[url,p.method]),[
-    ['https://cherry.camp/stars/api/human/context','GET'],['https://cherry.camp/stars/api/human/sync','POST']
+    ['https://run.cherry.camp/stars/api/human/context','GET'],['https://run.cherry.camp/stars/api/human/sync','POST']
   ]);
   for (const [url,params] of calls) {
     assert.equal(params.credentials,'omit');

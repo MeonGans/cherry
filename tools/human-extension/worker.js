@@ -7,8 +7,8 @@ async function handle(message) {
   }
   const context=message.type==='context';
   const pat=(context && message.token) || (await chrome.storage.session.get('pat')).pat;
-  if (!pat) throw Error('Вставте токен із розділу «Навчання».');
-  const endpoint='https://cherry.camp/stars/api/human/';
+  if (!pat) throw Error('Вставте токен із розділу «Налаштування».');
+  const endpoint='https://run.cherry.camp/stars/api/human/';
   let response;
   try {
     response=await fetch(endpoint+(context?'context':'sync'),{

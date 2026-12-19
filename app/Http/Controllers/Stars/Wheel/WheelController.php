@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers\Stars\Wheel;
 
-use App\Models\Product;
+use App\Models\Stars\Product;
 use App\Services\Stars\ClassAccess;
 use App\Services\Stars\ExchangeService;
 use App\Services\Stars\SemesterService;
@@ -39,13 +39,13 @@ final class WheelController
                 'names' => $class->rows('students')->pluck('public_alias', 'id'),
                 'preview' => $this->wheel->preview($class, $id),
                 'stock' => $this->adapter->stock($class, $id)->keyBy('prize_key'),
-                'products' => Product::orderBy('name')->get(),
+                'products' => Product::catalog($class)->get(),
                 'series' => $this->adapter->series($class, $id)->get(),
                 'selected' => $class->rows('chest_items')->where('event_id', $id)->pluck('item_id'),
             ];
         }
 
-        return view('products.index', ['starsWheel' => true] + $data);
+        return view('stars.admin.wheel', $data);
     }
 
     private function done(Request $request, array $result, ?int $event = null)

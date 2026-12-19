@@ -249,13 +249,15 @@ final class StarsWheelTest extends TestCase
         $source = new Product(['name' => 'Gift', 'quantity' => 5, 'value' => 1]);
         $source->id = 31;
         $source->save();
-        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 1, 'product_id' => $source->id])->assertOk();
+        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 1, 'product_id' => $source->id])->assertNotFound();
+        $created = $this->admin('/wheel/products', ['name' => 'Stars Gift', 'quantity' => 1, 'value' => 2])->assertOk()->json();
+        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 1, 'product_id' => $created['product_id']])->assertOk();
         $native = $this->class->rows('wheel_prizes')->sole();
         $this->assertNull($native->remaining_qty);
-        $product = DB::table('products')->where('id', $native->native_prize_key);
-        $this->assertSame('fort/images/products/31.png', $product->value('image_path'));
+        $product = $this->class->rows('products')->where('id', $native->native_prize_key);
+        $this->assertSame('Stars Gift', $product->value('name'));
         $this->assertNull(Product::find($native->native_prize_key));
-        $this->get('/products')->assertOk()->assertSee('bulk-update-products')->assertSee('Gift');
+        $this->get('/products')->assertOk()->assertSee('bulk-update-products')->assertSee('Gift')->assertDontSee('Stars Gift');
         $this->get('/products/'.$native->native_prize_key.'/edit')->assertNotFound();
         $this->patch('/products/bulk-update', ['products' => [['id' => $native->native_prize_key, 'quantity' => 50, 'value' => 1]]]);
         $this->post('/fortune/catch', ['id_product' => $native->native_prize_key]);
@@ -280,7 +282,7 @@ final class StarsWheelTest extends TestCase
         $summary = $this->admin('preview')->assertJsonPath('count', 1)->assertJsonCount(1, 'pending')->json();
         $this->admin('finish', $summary + ['confirmed' => 1])->assertOk();
         $this->admin('shown', $ticket)->assertOk();
-        $this->mini('tickets')->assertJsonFragment(['prize' => 'Gift', 'claimed' => false]);
+        $this->mini('tickets')->assertJsonFragment(['prize' => 'Stars Gift', 'claimed' => false]);
         $this->admin("/wheel/spins/$spin/claim")->assertOk();
         $this->assertSame(0, $product->value('quantity'));
         $this->assertSame(5, $source->refresh()->quantity);
@@ -289,6 +291,46 @@ final class StarsWheelTest extends TestCase
         $this->post('/fortune/catch', ['id_product' => $source->id])->assertRedirect();
         $this->post('/fortune-2/catch', ['product_ids' => [$source->id]])->assertRedirect();
         $this->assertSame(3, $source->refresh()->quantity);
+    }
+
+    public function test_physical_catalog_reserves_across_events_and_rejects_stale_edits(): void
+    {
+        $data = ['name' => 'Book', 'quantity' => 4, 'value' => 5];
+        $created = $this->admin('/wheel/products', $data, 'create-book')->assertOk()->json();
+        $id = $created['product_id'];
+        $this->admin('/wheel/products', $data, 'create-book')->assertExactJson($created);
+        $this->admin('/wheel/products', ['quantity' => 1] + $data, 'create-book')->assertConflict();
+        $this->assertSame(1, $this->class->rows('products')->count());
+        $this->get(self::ROOT.'admin/wheel/products')->assertOk()->assertSee('Book');
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Book');
+        $stock = ['kind' => 'physical', 'product_id' => $id, 'quantity' => 3];
+        $this->admin('prizes', $stock)->assertOk();
+        $this->admin('prizes', ['expected' => 1] + $stock)->assertConflict();
+        $edit = fn ($change) => $this->putJson(self::ROOT."admin/wheel/products/$id", $change + $data + [
+            'version' => 1, 'action_key' => (string) Str::uuid(),
+        ]);
+        $edit(['class_id' => 9999])->assertNotFound();
+        $edit(['quantity' => 2])->assertUnprocessable();
+        $edit(['name' => 'Novel'])->assertOk()->assertJsonPath('version', 2);
+        $edit(['name' => 'Stale'])->assertConflict();
+        $this->assertSame('Novel', $this->class->rows('wheel_prizes')->value('label'));
+        $this->start(1);
+        $first = $this->event;
+        $next = $this->class->rows('exchanges')->value('next_semester_id');
+        $this->event = $this->admin('/wheel/events', ['semester_id' => $next, 'name' => 'Summer'])->assertOk()->json('event_id');
+        $this->admin('prizes', $stock)->assertUnprocessable();
+        $this->admin('prizes', ['quantity' => 1] + $stock)->assertOk();
+        $second = $this->event;
+        $this->event = $first;
+        $ticket = $this->current();
+        $this->admin('spin', $ticket)->assertOk();
+        $edit(['version' => 2])->assertConflict();
+        $this->assertSame(3, $this->class->rows('products')->value('quantity'));
+        $this->assertSame(2, $this->class->rows('product_allocations')->where('event_id', $first)->value('quantity'));
+        $this->admin('finish', $this->admin('preview')->json() + ['confirmed' => 1])->assertOk();
+        $this->event = $second;
+        $this->admin('prizes', $stock + ['expected' => 1])->assertOk();
+        $this->assertSame(0, DB::table('products')->count());
     }
 
     public function test_views_schedule_and_reminders(): void

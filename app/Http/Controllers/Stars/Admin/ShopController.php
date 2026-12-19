@@ -19,13 +19,23 @@ final class ShopController
             'items' => $class->rows('items')->where('channel', 'shop')->orderBy('id')->get()->keyBy('id'),
             'discounts' => $class->rows('discounts')->latest('starts_at')->get(),
             'orders' => $class->rows('order_lines')->latest('id')->get()->groupBy('transaction_id'),
+            'collections' => $class->rows('collections')->pluck('name', 'id'),
+        ]);
+    }
+
+    public function games(Request $request)
+    {
+        $class = ClassAccess::teacher($request);
+
+        return view('stars.admin.games', [
+            'class' => $class,
             'weeks' => $class->rows('game_weeks')->latest('week_start')->get(),
         ]);
     }
 
     private function done(Request $request, array $result)
     {
-        return $request->expectsJson() ? $result : redirect()->route('stars.shop')->with('success', 'Збережено');
+        return $request->expectsJson() ? $result : redirect()->route($request->routeIs('stars.week') ? 'stars.games' : 'stars.shop')->with('success', 'Збережено');
     }
 
     public function refund(Request $request, int $order, Shop $shop)

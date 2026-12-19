@@ -39,13 +39,31 @@ final class StarsErrors
         if ($status === 422 && $request->routeIs('stars.import') && preg_match('/^student:(\d+)$/D', $e->getMessage(), $row)) {
             $message = "Перевірте рядок №{$row[1]}, відповідність колонок і дублікати.";
         }
+        if ($status === 422 && $e->getMessage() === 'stock_shortage') {
+            $message = 'Перевірте залишок товару й резерв інших заходів.';
+        }
         $body = ['code' => $code, 'message' => $message, 'request_id' => (string) Str::uuid()];
         if ($request->is('stars/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
+            if ($request->routeIs('stars.products.*')) {
+                return redirect()->route('stars.products', $request->only('event'))->withErrors([$message]);
+            }
+            if ($request->routeIs('stars.week')) {
+                return redirect()->route('stars.games')->withErrors(['Перевірте дату, режим і винагороду тижня.']);
+            }
             if ($request->is('stars/admin/shop/*')) {
-                return redirect()->route('stars.shop')->withErrors([$status === 409 ? 'Перевірте ціни, повернення та перетин знижок.' : 'Перевірте товар, період і параметри тижня.']);
+                return redirect()->route('stars.shop')->withErrors([$status === 409 ? 'Перевірте ціни, повернення та перетин знижок.' : 'Перевірте товар, період і розмір знижки.']);
             }
 
-            return redirect()->route($request->is('stars/admin/wheel/*') ? 'stars.wheel' : 'stars.admin', $request->route('event') ? ['event' => $request->route('event')] : [])->withErrors([$message]);
+            $route = match (true) {
+                $request->routeIs('stars.import', 'stars.rebind') => 'stars.students',
+                $request->routeIs('stars.decision', 'stars.grant') => 'stars.ledger',
+                $request->routeIs('stars.file', 'stars.publish', 'stars.toggle') => 'stars.learning',
+                $request->routeIs('stars.token') => 'stars.settings',
+                $request->is('stars/admin/wheel/*') => $request->input('from') === 'settings' ? 'stars.settings' : 'stars.wheel',
+                default => 'stars.admin',
+            };
+
+            return redirect()->route($route, $request->route('event') ? ['event' => $request->route('event')] : [])->withErrors([$message]);
         }
 
         return response()->json($body, $status, ['Cache-Control' => 'no-store']);

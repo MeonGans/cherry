@@ -576,6 +576,24 @@ class StarsCoreTest extends TestCase
         $this->checkTotals();
     }
 
+    public function test_stars_admin_navigation_session_and_class_boundaries(): void
+    {
+        $this->get(self::ROOT.'admin')->assertRedirect(route('admin.login'));
+        $this->get(self::ROOT.'admin/wheel/products')->assertRedirect(route('admin.login'));
+        $this->withSession(['admin_logged_in' => true]);
+        $camp = $this->get('https://localhost/products')->assertOk()->assertSee('Stars 2.0')->assertDontSee('assets/stars/admin.css')->getContent();
+        $this->assertSame(1, substr_count($camp, '/stars/admin'));
+        foreach (['', '/students', '/ledger', '/learning', '/games', '/shop', '/settings', '/wheel', '/wheel/products'] as $suffix) {
+            $url = self::ROOT.'admin'.$suffix;
+            $this->get($url)->assertOk()->assertSee('assets/stars/admin.css')->assertSee('До CherryCamp')
+                ->assertSee('aria-current="page"', false)->assertSee('Мініігри')->assertDontSee('Товари CherryCamp');
+            $this->getJson($url.'?class_id=99999')->assertNotFound();
+            $this->getJson($url, ['Authorization' => 'Bearer student-token'])->assertForbidden();
+        }
+        $this->postJson(self::ROOT.'admin/wheel/products', [], ['Authorization' => 'Bearer student-token'])->assertForbidden();
+        $this->get('http://localhost/stars/admin')->assertForbidden();
+    }
+
     public function test_blade_and_feature_switches(): void
     {
         $this->prepare();
