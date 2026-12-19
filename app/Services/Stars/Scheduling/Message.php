@@ -85,7 +85,7 @@ final class Message
             $target = [];
             $button = 'Переглянути події';
         }
-        $url = rtrim(config('app.url'), '/').'/stars/app'.($target ? '?'.http_build_query($target) : '');
+        $url = rtrim(config('app.url'), '/').route('stars.app', [], false).($target ? '?'.http_build_query($target) : '');
 
         return ['chat_id' => $student->telegram_id, 'text' => mb_strimwidth(implode("\n", $lines), 0, 3900, '…'),
             'reply_markup' => ['inline_keyboard' => [[['text' => $button, 'web_app' => ['url' => $url]]]]]];

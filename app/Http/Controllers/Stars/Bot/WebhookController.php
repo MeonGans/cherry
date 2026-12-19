@@ -21,6 +21,9 @@ final class WebhookController
         abort_unless(is_int($update) && $update >= 0 && is_int($sender) && $sender > 0 && is_string($text)
             && ($message['chat']['type'] ?? null) === 'private' && ($message['chat']['id'] ?? null) === $sender
             && ! ($message['from']['is_bot'] ?? false), 422);
+        if (! \App\Services\Stars\Lab\Environment::allows($sender)) {
+            return response()->json(['ok' => true]);
+        }
         $result = $activation->process($update, $sender, $text);
         if ($result) {
             $telegram->reply($sender, $result);

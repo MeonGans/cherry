@@ -1,6 +1,10 @@
 <?php
 
 return [
+    'lab' => false,
+    'mirror_secret' => env('STARS_MIRROR_SECRET'),
+    'mirror_student' => (int) env('STARS_MIRROR_STUDENT', 0),
+    'mirror_manual' => env('STARS_MIRROR_MANUAL', false),
     'reminder_evening_time' => '21:55',
     'progress' => [
         'version' => 1,

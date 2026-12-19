@@ -11,9 +11,13 @@
 |
 */
 
-$app = new Illuminate\Foundation\Application(
-    $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__)
-);
+$base = $_ENV['APP_BASE_PATH'] ?? dirname(__DIR__);
+if (defined('STARS_TEST_ENTRY') && STARS_TEST_ENTRY === true) {
+    $app = new App\Services\Stars\Lab\Application($base);
+    App\Services\Stars\Lab\Environment::bootstrap($app);
+} else {
+    $app = new Illuminate\Foundation\Application($base);
+}
 
 /*
 |--------------------------------------------------------------------------

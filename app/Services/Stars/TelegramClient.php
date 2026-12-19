@@ -17,7 +17,7 @@ final class TelegramClient
         if (! $student) {
             $body['text'] = $mode === 'start' ? 'Введи код активації.' : 'Код недійсний. Перевір його або звернися до вчителя.';
         } else {
-            $app = ['text' => 'Мій кабінет', 'web_app' => ['url' => rtrim(config('app.url'), '/').'/stars/app']];
+            $app = ['text' => 'Мій кабінет', 'web_app' => ['url' => rtrim(config('app.url'), '/').route('stars.app', [], false)]];
             if ($mode === 'menu') {
                 $this->send('setChatMenuButton', $body + ['menu_button' => ['type' => 'web_app'] + $app]);
                 $this->send('sendMessage', $body + ['text' => 'Вітаємо у Stars!', 'reply_markup' => [
@@ -50,6 +50,9 @@ final class TelegramClient
 
     private function send(string $method, array $body): array
     {
+        if (! Lab\Environment::allows($body['chat_id'] ?? null)) {
+            return ['status' => 'failed', 'error_code' => 'test_recipient_blocked'];
+        }
         $token = config('stars.token');
         abort_unless($token && in_array($method, ['sendMessage', 'setChatMenuButton'], true), 503);
         try {

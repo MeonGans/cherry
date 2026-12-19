@@ -30,6 +30,9 @@ class RouteServiceProvider extends ServiceProvider
 
         $this->routes(function () {
             Route::group([], base_path('routes/stars.php'));
+            if (config('stars.lab')) {
+                return;
+            }
 
             Route::middleware('api')
                 ->prefix('api')

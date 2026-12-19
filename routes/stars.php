@@ -12,8 +12,24 @@ use App\Http\Controllers\Stars\Wheel\WheelController;
 use App\Services\Stars\Access\Module;
 use Illuminate\Support\Facades\Route;
 
-Route::prefix('stars')->name('stars.')->middleware(Module::class)->group(function () {
+if (config('stars.lab')) {
+    Route::prefix('stars-test')->middleware('web')->controller(\App\Http\Controllers\AdminAuthController::class)->group(function () {
+        Route::get('login', 'showLoginForm')->name('admin.login');
+        Route::post('login', 'login')->middleware('throttle:5,1')->name('admin.login.submit');
+        Route::post('logout', 'logout')->name('admin.logout');
+        Route::redirect('/', '/stars-test/admin/lab')->name('admin.dashboard');
+    });
+}
+
+Route::prefix(config('stars.lab') ? 'stars-test' : 'stars')->name('stars.')->middleware(Module::class)->group(function () {
+    if (config('stars.lab')) {
+        Route::post('lab/mirror', [\App\Services\Stars\Lab\Mirror::class, 'receive'])->middleware('throttle:60,1');
+    }
     Route::prefix('admin')->middleware(['web', 'admin.auth'])->group(function () {
+        if (config('stars.lab')) {
+            Route::get('lab', [\App\Http\Controllers\Stars\Admin\LabController::class, 'index'])->name('lab');
+            Route::post('lab', [\App\Http\Controllers\Stars\Admin\LabController::class, 'run'])->name('lab.run');
+        }
         Route::controller(StarsController::class)->group(function () {
             Route::get('/', 'index')->name('admin');
             foreach (['students', 'learning', 'ledger'] as $page) {

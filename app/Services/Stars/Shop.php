@@ -45,36 +45,41 @@ final class Shop
             'total' => 'required|integer|min:1', 'balance' => 'required|integer|min:1']);
 
         return Actions::run($request, 'shop.buy', $data, function ($class, $action, $digest, $owner) use ($data) {
-            $period = SemesterService::current($class, true);
-            $student = $class->activeStudents()->lockForUpdate()->find($owner->id);
-            abort_unless($student->balance === (int) $data['balance'], 409);
-            $catalog = array_column(self::catalog($class, $student)['items'], null, 'item_id');
-            $lines = [];
-            foreach ($data['items'] as $selected) {
-                $item = $catalog[$selected['item_id']] ?? abort(409);
-                abort_if(! $item['selling'] || $item['owned'] || ! $item['paid_price'] || isset($lines[$item['slot']])
-                    || ! hash_equals($item['quote'], $selected['quote']), 409);
-                $lines[$item['slot']] = array_intersect_key($item, array_flip(['name', 'item_id', 'base_price', 'discount_id', 'percent_off', 'paid_price']));
-            }
-            $total = array_sum(array_column($lines, 'paid_price'));
-            abort_unless($total === (int) $data['total'], 409);
-            $tx = $this->ledger->post($class, $action, $period, $student, 'shop', -$total, ['version' => 1, 'lines' => array_values($lines)], 'Покупка в магазині');
-            foreach ($lines as $line) {
-                unset($line['name']);
-                $lineId = $class->rows('order_lines')->insertGetId($class->fields() + $line + ['transaction_id' => $tx, 'student_id' => $student->id]);
-                $key = ['class_id' => $class->class_id, 'student_id' => $student->id, 'item_id' => $line['item_id']];
-                $right = ['source' => 'shop', 'action_id' => $action, 'line_id' => $lineId, 'acquired_at' => StarsClock::now(), 'revoked_at' => null];
-                $old = $class->rows('inventory')->where($key)->lockForUpdate()->first();
-                if ($old) {
-                    abort_unless($old->revoked_at && $old->source === 'shop', 409);
-                    $class->rows('inventory')->where('id', $old->id)->update($right + ['updated_at' => StarsClock::now()]);
-                } else {
-                    $class->rows('inventory')->insert($class->fields() + $key + $right);
-                }
-            }
-
-            return ['transaction_id' => $tx, 'balance' => $student->balance, 'total' => $total];
+            return $this->purchase($class, $action, $owner, $data);
         });
+    }
+
+    public function purchase(SchoolClass $class, int $action, object $owner, array $data): array
+    {
+        $period = SemesterService::current($class, true);
+        $student = $class->activeStudents()->lockForUpdate()->find($owner->id);
+        abort_unless($student->balance === (int) $data['balance'], 409);
+        $catalog = array_column(self::catalog($class, $student)['items'], null, 'item_id');
+        $lines = [];
+        foreach ($data['items'] as $selected) {
+            $item = $catalog[$selected['item_id']] ?? abort(409);
+            abort_if(! $item['selling'] || $item['owned'] || ! $item['paid_price'] || isset($lines[$item['slot']])
+                || ! hash_equals($item['quote'], $selected['quote']), 409);
+            $lines[$item['slot']] = array_intersect_key($item, array_flip(['name', 'item_id', 'base_price', 'discount_id', 'percent_off', 'paid_price']));
+        }
+        $total = array_sum(array_column($lines, 'paid_price'));
+        abort_unless($total === (int) $data['total'], 409);
+        $tx = $this->ledger->post($class, $action, $period, $student, 'shop', -$total, ['version' => 1, 'lines' => array_values($lines)], 'Покупка в магазині');
+        foreach ($lines as $line) {
+            unset($line['name']);
+            $lineId = $class->rows('order_lines')->insertGetId($class->fields() + $line + ['transaction_id' => $tx, 'student_id' => $student->id]);
+            $key = ['class_id' => $class->class_id, 'student_id' => $student->id, 'item_id' => $line['item_id']];
+            $right = ['source' => 'shop', 'action_id' => $action, 'line_id' => $lineId, 'acquired_at' => StarsClock::now(), 'revoked_at' => null];
+            $old = $class->rows('inventory')->where($key)->lockForUpdate()->first();
+            if ($old) {
+                abort_unless($old->revoked_at && $old->source === 'shop', 409);
+                $class->rows('inventory')->where('id', $old->id)->update($right + ['updated_at' => StarsClock::now()]);
+            } else {
+                $class->rows('inventory')->insert($class->fields() + $key + $right);
+            }
+        }
+
+        return ['transaction_id' => $tx, 'balance' => $student->balance, 'total' => $total];
     }
 
     public function refund(Request $request, int $order): array

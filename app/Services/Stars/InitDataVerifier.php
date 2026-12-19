@@ -29,7 +29,7 @@ final class InitDataVerifier
         $id = json_decode($fields['user'] ?? '', true)['id'] ?? null;
         $date = $fields['auth_date'] ?? '';
         abort_unless(is_int($id) && $id > 0 && ctype_digit($date), 401);
-        $age = StarsClock::now()->timestamp - (int) $date;
+        $age = now('UTC')->timestamp - (int) $date;
         abort_if($age > 300 || $age < -30, 401);
 
         return [$id, hex2bin($hash)];

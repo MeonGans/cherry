@@ -11,6 +11,7 @@
     ];
     $active = match(request()->route()->getName()) {
         'stars.products', 'stars.rehearsal' => 'wheel',
+        'stars.lab' => 'admin',
         'stars.token' => 'settings',
         default => Illuminate\Support\Str::after(request()->route()->getName(), 'stars.'),
     };
@@ -38,12 +39,16 @@
             </a>
         @endforeach
     </nav>
-    <a class="back" href="{{ route('admin.dashboard') }}">← &nbsp; До CherryCamp</a>
+    @if(config('stars.lab'))
+        <a class="back" href="{{ route('stars.lab') }}">TEST · Сценарії</a>
+    @else
+        <a class="back" href="{{ route('admin.dashboard') }}">← &nbsp; До CherryCamp</a>
+    @endif
 </aside>
 <div id="shade" hidden></div>
 <header>
     <button id="menu" aria-controls="sidebar" aria-expanded="false" aria-label="Меню">☰</button>
-    <h1>{{ $title }}</h1>
+    <h1>{{ config('stars.lab') ? '🟠 TEST · ' : '' }}{{ $title }}</h1>
     <span class="badge">{{ $class->name }}</span>
     <form method="post" action="{{ route('admin.logout') }}">@csrf<button class="btn btn-sm">Вийти</button></form>
 </header>

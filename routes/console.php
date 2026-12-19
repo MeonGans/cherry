@@ -19,6 +19,47 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+Artisan::command('stars:lab-id', function (TelegramWebhook $telegram) {
+    try {
+        $id = $telegram->identifyTester(function ($username, $challenge) {
+            $this->line("Відкрийте @$username і надішліть у приватний чат окремим повідомленням $challenge");
+
+            return $this->confirm('Підтвердити отримання оновлень до цього повідомлення на новому боті?');
+        });
+        $this->line("STARS_LAB_TELEGRAM_ID=$id");
+    } catch (DomainException $e) {
+        $this->error($e->getMessage());
+
+        return 1;
+    }
+});
+
+Artisan::command('stars:lab-check', function () {
+    if (! config('stars.lab')) {
+        $this->error('Use php stars-test.php stars:lab-check');
+
+        return 1;
+    }
+    $db = Illuminate\Support\Facades\DB::selectOne('SELECT DATABASE() AS db_name')->db_name;
+    if ($db !== config('stars_lab.database')) {
+        throw new RuntimeException('Wrong test database.');
+    }
+    $schema = Illuminate\Support\Facades\Schema::class;
+    if ($schema::hasTable('stars_classes') && Illuminate\Support\Facades\DB::table('stars_classes')
+        ->where('bot_key', '<>', 'stars_test')->exists()) {
+        throw new RuntimeException('Unexpected non-test class.');
+    }
+    foreach (['cache', 'sessions'] as $dir) {
+        Illuminate\Support\Facades\File::ensureDirectoryExists(storage_path('framework/stars-test/'.$dir), 0700);
+    }
+    $this->info("TEST · $db · @".config('stars.username').' · '.route('stars.app'));
+});
+
+Artisan::command('stars:mirror {--start}', function (\App\Services\Stars\Lab\Mirror $mirror) {
+    $count = $mirror->send($this->option('start'));
+    $this->info($this->option('start') ? 'Mirror initialized for future entries.' : "Delivered: $count");
+});
+
 Artisan::command('stars:probe', function () {
     $id = (string) Illuminate\Support\Str::uuid();
     App\Jobs\StarsProbe::dispatch($id)->onConnection('stars')->onQueue('stars')->afterCommit();

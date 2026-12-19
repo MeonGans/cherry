@@ -8,7 +8,9 @@ final class StarsClock
 {
     public static function now(): CarbonImmutable
     {
-        return CarbonImmutable::now('UTC');
+        $now = CarbonImmutable::now('UTC');
+
+        return config('stars.lab') ? $now->addSeconds((int) cache('stars.lab.offset', 0)) : $now;
     }
 
     public static function kyiv(): string

@@ -14,7 +14,7 @@
 
         <div class="rounded-md border border-white-light bg-white p-6 shadow-sm dark:border-[#1b2e4b] dark:bg-[#0e1726]">
             <div class="mb-5">
-                <h1 class="text-xl font-bold text-black dark:text-white">Вхід за PIN-кодом</h1>
+                <h1 class="text-xl font-bold text-black dark:text-white">{{ config('stars.lab') ? 'Stars TEST · Вхід' : 'Вхід за PIN-кодом' }}</h1>
                 <p class="mt-1 text-sm text-white-dark">Введіть адміністративний PIN, щоб перейти до керування заїздами, іграми та голосуваннями.</p>
             </div>
 
@@ -38,7 +38,7 @@
                     name="pin"
                     id="pin"
                     class="form-input"
-                    inputmode="numeric"
+                    inputmode="{{ config('stars.lab') ? 'text' : 'numeric' }}"
                     autocomplete="current-password"
                     autofocus
                     required

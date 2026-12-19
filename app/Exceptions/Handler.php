@@ -26,7 +26,7 @@ class Handler extends ExceptionHandler
         $this->renderable(fn (Throwable $e, $request) => \App\Services\Stars\Access\StarsErrors::render($e, $request));
 
         $this->reportable(function (Throwable $e) {
-            if (request()->is('stars/*')) {
+            if (request()->is('stars/*', 'stars-test/*')) {
                 // A query exception or an HTTP client trace may contain private data.
                 $cause = $e->getPrevious() ?? $e;
                 $failure = null;

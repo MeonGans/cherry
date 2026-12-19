@@ -44,7 +44,8 @@ final class Activation
             $code = $class->rows('activation_codes')->where('code_digest', Roster::digest($text))
                 ->whereNull('used_at')->whereNull('revoked_at')
                 ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now))->lockForUpdate()->first();
-            if (! $code || DB::table('stars_students')->where('telegram_id', $telegram)->exists()) {
+            if (! $code || (config('stars.lab') && $code->student_id !== $class->activeStudents()->min('id'))
+                || DB::table('stars_students')->where('telegram_id', $telegram)->exists()) {
                 return $invalid;
             }
             $student = $class->activeStudents()->whereNull('telegram_id')->lockForUpdate()->find($code->student_id);

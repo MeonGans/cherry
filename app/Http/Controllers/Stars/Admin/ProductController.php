@@ -44,7 +44,8 @@ final class ProductController
         $file = $request->file('image');
         unset($data['image']);
         if ($file) {
-            $data['image_path'] = 'assets/stars/products/'.hash_file('sha256', $file->getRealPath()).'.'.$file->extension();
+            $directory = config('stars.lab') ? 'assets/stars-test/products/' : 'assets/stars/products/';
+            $data['image_path'] = $directory.hash_file('sha256', $file->getRealPath()).'.'.$file->extension();
         }
 
         $result = Actions::run($request, 'products.save', ['product_id' => $id] + $data, function ($class) use ($id, $file, $data) {

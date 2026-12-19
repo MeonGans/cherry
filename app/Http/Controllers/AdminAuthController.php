@@ -20,8 +20,14 @@ class AdminAuthController extends Controller
             'pin' => 'required'
         ]);
 
-        if ($request->input('pin') === $this->adminPin) {
+        $lab = config('stars.lab');
+        $pin = $lab ? config('stars.lab_pin') : $this->adminPin;
+        if (is_string($pin) && $pin !== '' && hash_equals($pin, $request->string('pin')->toString())) {
+            $request->session()->regenerate();
             Session::put('admin_logged_in', true);
+            if ($lab) {
+                return redirect()->route('stars.lab');
+            }
             return redirect()->route('admin.dashboard')->with('success', 'Ви увійшли в адмін-панель.');
         }
 

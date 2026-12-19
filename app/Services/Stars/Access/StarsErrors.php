@@ -22,7 +22,7 @@ final class StarsErrors
 
     public static function render(Throwable $e, Request $request)
     {
-        if (! $request->is('stars/*')) {
+        if (! $request->is('stars/*', 'stars-test/*') || $request->is('stars-test/login')) {
             return null;
         }
         $status = match (true) {
@@ -52,14 +52,17 @@ final class StarsErrors
             $message = 'Перевірте залишок товару й резерв інших заходів.';
         }
         $body = ['code' => $code, 'message' => $message, 'request_id' => self::requestId($request)];
-        if ($request->is('stars/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
+        if ($request->is('stars/admin/*', 'stars-test/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
+            if ($request->routeIs('stars.lab.run')) {
+                return redirect()->route('stars.lab')->withErrors([$message]);
+            }
             if ($request->routeIs('stars.products.*')) {
                 return redirect()->route('stars.products', $request->only('event'))->withErrors([$message]);
             }
             if ($request->routeIs('stars.week')) {
                 return redirect()->route('stars.games')->withErrors(['Перевірте дату, режим і винагороду тижня.']);
             }
-            if ($request->is('stars/admin/shop/*')) {
+            if ($request->is('stars/admin/shop/*', 'stars-test/admin/shop/*')) {
                 return redirect()->route('stars.shop')->withErrors([$status === 409 ? 'Перевірте ціни, повернення та перетин знижок.' : 'Перевірте товар, період і розмір знижки.']);
             }
 
@@ -68,7 +71,7 @@ final class StarsErrors
                 $request->routeIs('stars.decision', 'stars.grant') => 'stars.ledger',
                 $request->routeIs('stars.file', 'stars.publish', 'stars.toggle') => 'stars.learning',
                 $request->routeIs('stars.token') => 'stars.settings',
-                $request->is('stars/admin/wheel/*') => $request->input('from') === 'settings' ? 'stars.settings' : 'stars.wheel',
+                $request->is('stars/admin/wheel/*', 'stars-test/admin/wheel/*') => $request->input('from') === 'settings' ? 'stars.settings' : 'stars.wheel',
                 default => 'stars.admin',
             };
 

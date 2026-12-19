@@ -19,37 +19,42 @@ final class TicketService
         ]);
         $data = array_map('intval', $data) + ['exchange_id' => $exchange];
         $result = Actions::run($request, 'ticket', $data, function (SchoolClass $class, $action, $digest, $owner) use ($data, $exchange) {
-            SemesterService::current($class, true);
-            $window = $class->rows('exchanges')->lockForUpdate()->find($exchange) ?? abort(404);
-            $student = $class->activeStudents()->lockForUpdate()->find($owner->id) ?? abort(403);
-            $period = SemesterService::current($class, true);
-            if (! $period->open || $period->window->id !== $exchange) {
-                return ['closed' => true];
-            }
-            abort_unless($window->version === $data['version'] && $window->ticket_price === $data['ticket_price']
-                && ! SemesterService::drawing($class, $student->id), 409);
-            $event = $window->event_id;
-            $first = 1 + $class->rows('tickets')->where('event_id', $event)->max('ticket_no');
-            $total = $data['quantity'] * $window->ticket_price;
-            $tx = $this->ledger->post($class, $action, $period, $student, 'ticket', -$total,
-                ['version' => 1, 'event_id' => $event, 'first' => $first, 'quantity' => $data['quantity'], 'price' => $window->ticket_price], 'Квитки на Колесо');
-            if (! $tx) {
-                return ['closed' => true];
-            }
-            $common = $class->fields() + ['event_id' => $event, 'student_id' => $student->id, 'transaction_id' => $tx,
-                'paid_price' => $window->ticket_price, 'status' => 'issued', 'purchased_at' => $class->rows('transactions')->where('id', $tx)->value('posted_at')];
-            $tickets = [];
-            for ($i = 0; $i < $data['quantity']; $i++) {
-                $id = $class->rows('tickets')->insertGetId($common + ['batch_no' => $i + 1, 'ticket_no' => $first + $i]);
-                $tickets[] = ['id' => $id, 'number' => $first + $i];
-            }
-
-            return ['tickets' => $tickets, 'total' => $total, 'transaction_id' => $tx];
+            return $this->purchase($class, $action, $owner, $data, $exchange);
         });
         // A late request commits the rollover, even when it is the first request after close.
         abort_if(isset($result['closed']), 409);
 
         return $result;
+    }
+
+    public function purchase(SchoolClass $class, int $action, object $owner, array $data, int $exchange): array
+    {
+        SemesterService::current($class, true);
+        $window = $class->rows('exchanges')->lockForUpdate()->find($exchange) ?? abort(404);
+        $student = $class->activeStudents()->lockForUpdate()->find($owner->id) ?? abort(403);
+        $period = SemesterService::current($class, true);
+        if (! $period->open || $period->window->id !== $exchange) {
+            return ['closed' => true];
+        }
+        abort_unless($window->version === $data['version'] && $window->ticket_price === $data['ticket_price']
+            && ! SemesterService::drawing($class, $student->id), 409);
+        $event = $window->event_id;
+        $first = 1 + $class->rows('tickets')->where('event_id', $event)->max('ticket_no');
+        $total = $data['quantity'] * $window->ticket_price;
+        $tx = $this->ledger->post($class, $action, $period, $student, 'ticket', -$total,
+            ['version' => 1, 'event_id' => $event, 'first' => $first, 'quantity' => $data['quantity'], 'price' => $window->ticket_price], 'Квитки на Колесо');
+        if (! $tx) {
+            return ['closed' => true];
+        }
+        $common = $class->fields() + ['event_id' => $event, 'student_id' => $student->id, 'transaction_id' => $tx,
+            'paid_price' => $window->ticket_price, 'status' => 'issued', 'purchased_at' => $class->rows('transactions')->where('id', $tx)->value('posted_at')];
+        $tickets = [];
+        for ($i = 0; $i < $data['quantity']; $i++) {
+            $id = $class->rows('tickets')->insertGetId($common + ['batch_no' => $i + 1, 'ticket_no' => $first + $i]);
+            $tickets[] = ['id' => $id, 'number' => $first + $i];
+        }
+
+        return ['tickets' => $tickets, 'total' => $total, 'transaction_id' => $tx];
     }
 
     public function history(SchoolClass $class, object $student): array

@@ -20,9 +20,10 @@
         summary,button {cursor:pointer}
         p {overflow-wrap:anywhere}
     </style>
-    <link rel="stylesheet" href="/assets/stars/mini.css">
+    <link rel="stylesheet" href="/assets/{{ config('stars.lab') && is_file(public_path('assets/stars-test/mini.css')) ? 'stars-test' : 'stars' }}/mini.css">
 </head>
 <body>
+@if(config('stars.lab'))<strong style="background:#ffd760;color:#302055;padding:4px">TEST · Тестовий клас</strong>@endif
 <p id="status">Перевіряємо вхід…</p>
 <main hidden>
     <h1 id="title"></h1>
@@ -75,7 +76,7 @@
     <div id="history"></div>
     </div>
 </main>
-<script src="/assets/stars/mini.js"></script>
+<script src="/assets/{{ config('stars.lab') && is_file(public_path('assets/stars-test/mini.js')) ? 'stars-test' : 'stars' }}/mini.js"></script>
 <script>
 (async () => {
     const app = window.Telegram?.WebApp;
@@ -102,7 +103,7 @@
     async function api(path, body, key) {
         if (closed) throw Error('Перерва');
         const start = performance.now();
-        const response = await fetch('/stars/mini/' + path, {
+        const response = await fetch('/{{ config('stars.lab') ? 'stars-test' : 'stars' }}/mini/' + path, {
             method: body ? 'POST' : 'GET', credentials:'omit', cache:'no-store', redirect:'error',
             headers: {...(body ? {'Content-Type':'application/json'} : {}), ...(token ? {Authorization: 'Bearer ' + token} : {}),
                 ...(key ? {'Idempotency-Key':key} : {})},

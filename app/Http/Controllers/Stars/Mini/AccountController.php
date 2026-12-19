@@ -25,6 +25,10 @@ final class AccountController
 
     public function app()
     {
+        if (config('stars.lab') && view()->exists('stars.mini.preview')) {
+            return view('stars.mini.preview');
+        }
+
         return view('stars.mini.app');
     }
 

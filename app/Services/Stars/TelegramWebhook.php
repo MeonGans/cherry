@@ -36,6 +36,34 @@ final class TelegramWebhook
         return $info;
     }
 
+    public function identifyTester(callable $prompt): int
+    {
+        if (! config('stars.lab') || config('stars.lab_chat') !== 0 || config('stars.outbound')) {
+            throw new DomainException('Доступно лише для нового тестового бота без одержувача й доставки.');
+        }
+        $info = $this->inspect();
+        if ($info['webhook'] !== '' || strcasecmp($info['username'], config('stars.username')) !== 0) {
+            throw new DomainException('Перевірте ім’я нового бота та відсутність webhook.');
+        }
+        $challenge = 'test-'.bin2hex(random_bytes(8));
+        if (! $prompt($info['username'], $challenge)) {
+            throw new DomainException('Скасовано.');
+        }
+        $updates = $this->call('getUpdates', ['timeout' => 0]);
+        foreach ($updates as $update) {
+            $message = $update['message'] ?? [];
+            $id = $message['from']['id'] ?? null;
+            if (($message['text'] ?? null) === $challenge && ($message['chat']['type'] ?? null) === 'private'
+                && is_int($id) && $id > 0 && ($message['chat']['id'] ?? null) === $id) {
+                // Acknowledge only up to the challenge on the new bot before webhook registration.
+                $this->call('getUpdates', ['offset' => $update['update_id'] + 1, 'timeout' => 0]);
+
+                return $id;
+            }
+        }
+        throw new DomainException('Код не знайдено. Повторіть команду з новим кодом.');
+    }
+
     public function inspect(bool $checkTarget = false): array
     {
         $me = $this->call('getMe');
@@ -73,8 +101,9 @@ final class TelegramWebhook
             if (! config('stars.enabled') || strcasecmp($username, (string) config('stars.username')) !== 0
                 || ! is_string($secret) || ! preg_match('/^[a-zA-Z0-9_-]{1,256}$/D', $secret)
                 || $secret === config('stars.activation')
-                || $target !== "$root/stars/bot/$key/webhook" || route('stars.webhook', ['botKey' => $key]) !== $target
-                || (app()->isProduction() !== ($root === 'https://cherry.camp'))) {
+                || $target !== $root.(config('stars.lab') ? '/stars-test' : '/stars')."/bot/$key/webhook"
+                || route('stars.webhook', ['botKey' => $key]) !== $target
+                || (app()->isProduction() !== in_array($root, ['https://cherry.camp', 'https://run.cherry.camp'], true))) {
                 throw new DomainException('Звірте середовище, маршрут, STARS_ENABLED, STARS_BOT_USERNAME і окремий секрет.');
             }
             if ($current !== '' && $current !== $target) {
