@@ -4,7 +4,11 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Stars · Мій кабінет</title>
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    @if(isset($localInitData) && app()->environment('local', 'testing') && PHP_SAPI === 'cli-server')
+        <script>window.Telegram = {WebApp:{initData:@json($localInitData)}};</script>
+    @else
+        <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    @endif
     <style>
         * {box-sizing:border-box}
         body {margin:auto;max-width:38rem;padding:1rem;color:var(--tg-theme-text-color,#1e243e);background:var(--tg-theme-secondary-bg-color,#f5f5fc);font:16px/1.45 system-ui}
@@ -234,7 +238,7 @@
         await history(/^[1-9][0-9]*$/.test(id) ? id : null);
     }
     try {
-        app?.ready();
+        app?.ready?.();
         if (!app?.initData) throw Error('Потрібен вхід у Telegram.');
         ({token} = await api('session', {initData:app.initData}));
         el('refresh').onclick = () => load().catch(failed);

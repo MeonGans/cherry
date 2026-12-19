@@ -1,0 +1,38 @@
+{
+  "courses": [
+    {
+      "course_code": "ALG",
+      "subject_key": "algebra",
+      "title": "Алгебра",
+      "is_enabled": true
+    },
+    {
+      "course_code": "HLTH",
+      "subject_key": "health",
+      "title": "Здоров’я, безпека та добробут",
+      "is_enabled": false
+    }
+  ],
+  "students": [
+    {
+      "full_name": "Тестовий Учень 01",
+      "display_name": "Тест 01",
+      "public_alias": "Крук 01",
+      "activation_code": "TEST0001",
+      "courses": {
+        "ALG": "",
+        "HLTH": ""
+      }
+    },
+    {
+      "full_name": "Тестовий Учень 02",
+      "display_name": "Тест 02",
+      "public_alias": "Крук 02",
+      "activation_code": "TEST0002",
+      "courses": {
+        "ALG": "",
+        "HLTH": ""
+      }
+    }
+  ]
+}

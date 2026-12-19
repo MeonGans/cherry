@@ -1,0 +1,6 @@
+{
+    "url": "https://stars-test.example.org",
+    "username": "your_stars_test_bot",
+    "token": "REPLACE_WITH_TEST_BOT_TOKEN",
+    "user_id": 0
+}

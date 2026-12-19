@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stars · Тестовий вхід</title>
+<style>
+body{margin:0;background:#171531;color:white;font:16px/1.5 system-ui;display:grid;min-height:100svh;place-items:center}
+main{padding:2rem;max-width:24rem}b{color:#ffda85}h1{margin:.5rem 0}p{color:#cecaed}
+button{display:block;width:100%;margin:1rem 0;padding:1rem;text-align:left;border:none;border-radius:14px;font:600 1rem system-ui;cursor:pointer;color:white;background:#6146cc}
+button+button{background:#37335f}button:hover{filter:brightness(1.2)}
+</style>
+<main>
+<b>★ Stars 2.0 · Локальна база</b>
+<h1>Виберіть учня</h1>
+<p id="info">Відкрийте повне посилання з термінала, щоб увійти.</p>
+<form method="post" action="/" hidden>
+<input type="hidden" name="access">
+<button name="student" value="1">Тест 01 · Крук 01 →</button>
+<button name="student" value="2">Тест 02 · Крук 02 →</button>
+</form>
+</main>
+<script>
+if (/^#[0-9a-f]{64}$/.test(location.hash)) {
+    document.forms[0].access.value = location.hash.slice(1);
+    document.forms[0].hidden = false;
+    document.getElementById('info').textContent = 'Дії зберігаються лише в тестовій базі браузера.';
+}
+</script>
+</html>
