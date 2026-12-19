@@ -1,0 +1,3741 @@
+{
+  "schema": 1,
+  "run_uuid": "72d08127-edaf-4e86-975d-cbc4a3ecacc9",
+  "class_id": 608,
+  "year_start": 2026,
+  "term_no": 1,
+  "roster_version": 1,
+  "config_version": 1,
+  "base_version": 0,
+  "students": [
+    {
+      "student_id": 8001,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8002,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8003,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8004,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8005,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8006,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            "NA",
+            9
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8007,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            "NA",
+            9
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8008,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8009,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            11,
+            12
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8010,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8011,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8012,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8013,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8014,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8015,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8016,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8017,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8018,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8019,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8020,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8021,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8022,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            "NA",
+            9
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8023,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8024,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8025,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8026,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8027,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8028,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            9
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8029,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            10,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            10,
+            4
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            10,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN15",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        }
+      ]
+    },
+    {
+      "student_id": 8030,
+      "courses": [
+        {
+          "course_code": "SYN01",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN02",
+          "subgroup": "",
+          "marks": [
+            7,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN03",
+          "subgroup": "",
+          "marks": [
+            11,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN04",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN05",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN06",
+          "subgroup": "",
+          "marks": [
+            11,
+            2
+          ]
+        },
+        {
+          "course_code": "SYN07",
+          "subgroup": "",
+          "marks": [
+            9,
+            8
+          ]
+        },
+        {
+          "course_code": "SYN08",
+          "subgroup": "",
+          "marks": [
+            10,
+            6
+          ]
+        },
+        {
+          "course_code": "SYN09",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN10",
+          "subgroup": "",
+          "marks": [
+            11,
+            1
+          ]
+        },
+        {
+          "course_code": "SYN11",
+          "subgroup": "",
+          "marks": [
+            9,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN12",
+          "subgroup": "",
+          "marks": [
+            10,
+            3
+          ]
+        },
+        {
+          "course_code": "SYN13",
+          "subgroup": "",
+          "marks": [
+            8,
+            9
+          ]
+        },
+        {
+          "course_code": "SYN14",
+          "subgroup": "",
+          "marks": [
+            10,
+            5
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,557 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Services\Stars\ClassAccess;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class StarsCoreTest extends TestCase
+{
+    private const ROOT = 'https://localhost/stars/';
+
+    private $class;
+
+    private $pat;
+
+    private $codes;
+
+    private $botToken;
+
+    private $secret;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        Http::preventStrayRequests();
+        Http::fake(['https://api.telegram.org/*' => Http::response(['ok' => true])]);
+        $this->travelTo(now('UTC')->setDate(2026, 12, 19)->setTime(10, 0));
+        $this->botToken = bin2hex(random_bytes(24));
+        $this->secret = bin2hex(random_bytes(24));
+        config(['stars.enabled' => true, 'stars.students' => true, 'stars.outbound' => false, 'stars.bot' => '7g',
+            'stars.teacher' => 1, 'stars.activation' => bin2hex(random_bytes(32)), 'stars.webhook' => $this->secret,
+            'stars.token' => $this->botToken, 'app.url' => 'https://localhost']);
+        if (getenv('STARS_TEST_MYSQL') === '1') {
+            // Opt in only on a pre-migrated throwaway server. Never use the host .env connection.
+            config(['database.default' => 'stars_test', 'database.connections.stars_test' => [
+                'driver' => 'mysql', 'host' => '127.0.0.1', 'port' => 33761, 'database' => 'stars_isolated',
+                'username' => 'root', 'password' => getenv('STARS_TEST_PASSWORD'), 'charset' => 'utf8mb4',
+                'collation' => 'utf8mb4_unicode_ci', 'prefix' => '', 'strict' => true,
+            ]]);
+            DB::beginTransaction();
+        } else {
+            $this->assertSame(':memory:', DB::connection()->getDatabaseName());
+            $this->artisan('migrate')->assertSuccessful();
+        }
+        $this->class = ClassAccess::current();
+    }
+
+    protected function tearDown(): void
+    {
+        if (getenv('STARS_TEST_MYSQL') === '1' && $this->app) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
+
+    private function admin(string $path, array $data = [], ?string $key = null, string $method = 'POST')
+    {
+        Auth::forgetGuards();
+
+        return $this->withSession(['admin_logged_in' => true])->json($method, self::ROOT.'admin/'.$path, $data,
+            ['Idempotency-Key' => $key ?? (string) Str::uuid()]);
+    }
+
+    private function api(string $path, ?array $data = null, ?string $token = null)
+    {
+        Auth::forgetGuards();
+
+        return $this->json($data === null ? 'GET' : 'POST', self::ROOT.'api/human/'.$path, $data ?? [],
+            ['Authorization' => 'Bearer '.($token ?? $this->pat)]);
+    }
+
+    private function roster(int $size, int $count): array
+    {
+        $courses = $students = $groups = [];
+        foreach (range(1, $count + 1) as $n) {
+            $code = sprintf('SYN%02d', $n);
+            $courses[] = ['course_code' => $code, 'subject_key' => $code, 'title' => $code, 'is_enabled' => $n <= $count];
+            $groups[$code] = '';
+        }
+        foreach (range(1, $size) as $i) {
+            $assigned = $groups;
+            if ($i === 30) {
+                unset($assigned['SYN15']);
+            }
+            $this->codes[$i] = '00Ab'.bin2hex(random_bytes(12));
+            $students[] = ['full_name' => "Synthetic $i", 'display_name' => "Test $i", 'activation_code' => $this->codes[$i], 'courses' => $assigned];
+        }
+
+        return compact('courses', 'students');
+    }
+
+    private function prepare(int $size = 1, int $count = 1): array
+    {
+        config(['stars.expected_students' => $size]);
+        $this->admin('students/import', $this->roster($size, $count))->assertOk()->assertJsonPath('imported', $size);
+        $response = $this->admin('sync-token')->assertOk();
+        $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+        $this->pat = $response->json('token');
+
+        return $this->context();
+    }
+
+    private function context(): array
+    {
+        return $this->api('context')->assertOk()->json();
+    }
+
+    private function packet(array $marks): array
+    {
+        $ctx = $this->context();
+        $students = [];
+        foreach ($ctx['students'] as $row) {
+            $courses = [];
+            foreach ($row['courses'] as $course) {
+                $courses[] = $course + ['marks' => $marks];
+            }
+            $students[] = ['student_id' => $row['student_id'], 'courses' => $courses];
+        }
+        $ctx['base_version'] = $ctx['sync_version'];
+        unset($ctx['students'],$ctx['disabled_courses'],$ctx['sync_version']);
+
+        return $ctx + ['run_uuid' => (string) Str::uuid(), 'students' => $students];
+    }
+
+    private function send(array $marks)
+    {
+        return $this->api('sync', $this->packet($marks))->assertOk();
+    }
+
+    private function publish()
+    {
+        return $this->admin('human/runs/'.$this->class->rows('human_runs')->latest('id')->value('id').'/publish');
+    }
+
+    private function verifySnapshot(string $uuid, bool $posted): void
+    {
+        $sql = file_get_contents(base_path('docs/Stars2.0/fixtures/verify_first_run.sql'));
+        $queries = array_filter(array_map('trim', explode(';', preg_replace('/^--.*$/m', '', $sql))));
+        $this->assertCount(4, $queries);
+        if (DB::getDriverName() === 'sqlite') {
+            DB::connection()->getPdo()->sqliteCreateFunction('UTC_TIMESTAMP', fn () => now('UTC')->toDateTimeString());
+        }
+        $result = [];
+        foreach ($queries as $query) {
+            $params = ['class_id' => $this->class->class_id];
+            if (str_contains($query, ':run_uuid')) {
+                $params['run_uuid'] = $uuid;
+            }
+            $result[] = DB::select($query, $params);
+        }
+        $this->assertEquals([30, 30, 0, $posted ? 3573 : 0, $posted ? 3573 : 0], array_values((array) $result[0][0]));
+        $this->assertCount(1, $result[1]);
+        $this->assertEquals([2026, 1, $posted ? 'applied' : 'preview', $posted ? 'confirmed' : 'preview', 30, 30, 3424, 104, 45, 3573, 3573,
+            $posted ? 30 : 0, $posted ? 3573 : 0, 0], array_values((array) $result[1][0]));
+        $this->assertEquals([882, 3, 0], array_values((array) $result[2][0]));
+        $this->assertSame([], $result[3]);
+    }
+
+    public function test_synthetic_class_from_import_to_personal_balances(): void
+    {
+        $ctx = $this->prepare(30, 15);
+        $fixture = fn ($name) => json_decode(file_get_contents(base_path("docs/Stars2.0/fixtures/human.$name.json")), true, flags: JSON_THROW_ON_ERROR);
+        $data = $fixture('synthetic');
+        foreach ($ctx['students'] as $i => $student) {
+            $map[8001 + $i] = $student['student_id'];
+        }
+        foreach ($data['students'] as &$row) {
+            $row['student_id'] = $map[$row['student_id']];
+        }
+        unset($row);
+        foreach (['class_id', 'roster_version', 'config_version'] as $field) {
+            $data[$field] = $ctx[$field];
+        }
+        $data['base_version'] = $ctx['sync_version'];
+        $response = $this->api('sync', $data)->assertOk()->assertJsonPath('status', 'preview')
+            ->assertJsonPath('numeric', 882)->assertJsonPath('total', 3573)->json();
+        $this->verifySnapshot($data['run_uuid'], false);
+        $this->assertSame(0, $this->class->rows('transactions')->count());
+        $this->assertSame(0, $this->class->rows('notices')->count());
+        foreach ($fixture('expected')['students'] as $expected) {
+            $id = $map[$expected['student_id']];
+            $r = $this->class->rows('human_revisions')->where('student_id', $id)->sole();
+            foreach (['base_points', 'progress_points', 'streak_points'] as $field) {
+                $this->assertSame($expected[$field], $r->$field);
+            }
+            $this->assertSame($expected['total'], $r->diff);
+            foreach (['numeric' => 'number', 'na' => 'na'] as $field => $kind) {
+                $this->assertSame($expected[$field], $this->class->rows('human_grades')->where('revision_id', $r->id)->where('mark_kind', $kind)->count());
+            }
+        }
+        $this->publish()->assertOk()->assertJsonPath('total', 3573);
+        $this->verifySnapshot($data['run_uuid'], true);
+        $this->webhook(10, 101, $this->codes[1])->assertOk();
+        $session = $this->postJson(self::ROOT.'mini/session', ['initData' => $this->signed(101)])->assertOk()->json('token');
+        $headers = ['Authorization' => 'Bearer '.$session];
+        $this->getJson(self::ROOT.'mini/me', $headers)->assertOk()->assertJsonPath('balance', $fixture('expected')['students'][0]['total']);
+        $this->getJson(self::ROOT.'mini/history', $headers)->assertOk()->assertJsonCount(1, 'items')->assertJsonCount(15, 'items.0.detail.subjects');
+        $this->api('sync', $data)->assertOk()->assertExactJson($response);
+        $data['students'][0]['courses'][0]['marks'][] = 1;
+        $this->api('sync', $data)->assertStatus(409);
+        array_pop($data['students'][0]['courses'][0]['marks']);
+        foreach ([false, true] as $reverse) {
+            $data['run_uuid'] = (string) Str::uuid();
+            $data['base_version'] = $this->context()['sync_version'];
+            if ($reverse) {
+                $data['students'] = array_reverse($data['students']);
+            }
+            $this->api('sync', $data)->assertOk()->assertJsonPath('unchanged_count', 30)->assertJsonPath('credited_count', 0);
+        }
+        foreach (['notices', 'transactions', 'human_revisions'] as $table) {
+            $this->assertSame(30, $this->class->rows($table)->count());
+        }
+        $this->checkTotals();
+        Http::assertNothingSent();
+    }
+
+    private function checkTotals(): void
+    {
+        foreach ($this->class->activeStudents()->get() as $s) {
+            $tx = $this->class->rows('transactions')->where('student_id', $s->id);
+            $this->assertEquals($s->balance, $tx->sum('delta'));
+            $this->assertEquals($s->total_earned_stars, $tx->sum('earned_delta'));
+        }
+    }
+
+    public function test_revision_decisions_and_zero_diff(): void
+    {
+        $this->prepare();
+        $this->send([7, 7, 7]);
+        $this->publish()->assertOk();
+        $this->send([7, 9, 7])->assertJsonPath('credited_count', 1);
+        $this->assertEquals([9, 3], $this->class->rows('transactions')->orderBy('id')->pluck('delta')->all());
+        $this->send([7, 7, 7])->assertJsonPath('review_count', 1);
+        $pending = $this->class->rows('human_revisions')->where('status', 'pending')->sole();
+        $path = "human/revisions/$pending->id/decision";
+        $this->admin($path, ['decision' => 'defer'])->assertOk();
+        $this->send([7, 7, 7]);
+        $this->assertSame(3, $this->class->rows('human_revisions')->count());
+        $this->assertSame(12, $this->class->activeStudents()->value('balance'));
+        $this->send([7, 9, 7]);
+        $this->admin($path, ['decision' => 'confirm'])->assertStatus(409);
+        $this->send([11, 10])->assertJsonPath('review_count', 1);
+        $new = $this->class->rows('human_revisions')->where('status', 'pending')->sole();
+        $this->admin("human/revisions/$new->id/decision", ['decision' => 'confirm'])->assertOk();
+        $this->send([12, 7]);
+        $this->assertSame(3, $this->class->rows('transactions')->count());
+        $this->assertSame(0, $this->class->rows('human_revisions')->where('status', 'confirmed')->latest('id')->value('diff'));
+        $this->checkTotals();
+    }
+
+    public function test_debt_and_idempotent_manual_grants(): void
+    {
+        $ctx = $this->prepare();
+        $this->send([11]);
+        $this->publish()->assertOk();
+        // Prior spending is a fixture, not a shop endpoint.
+        $tx = (array) $this->class->rows('transactions')->sole();
+        unset($tx['id']);
+        $this->class->rows('transactions')->insert(array_replace($tx, ['kind' => 'shop', 'business_key' => random_bytes(32),
+            'delta' => -5, 'earned_delta' => 0, 'limit_delta' => 0, 'balance_after' => 2]));
+        $this->class->rows('students')->update(['balance' => 2]);
+        $this->send([6]);
+        $id = $this->class->rows('human_revisions')->where('status', 'pending')->value('id');
+        $path = "human/revisions/$id/decision";
+        $this->admin($path, ['decision' => 'defer'])->assertOk();
+        $this->assertSame(2, $this->class->activeStudents()->value('balance'));
+        foreach ([1, 2] as $_) {
+            $this->admin($path, ['decision' => 'confirm'], 'decision')->assertOk();
+        }
+        $this->admin($path, ['decision' => 'confirm'])->assertStatus(409);
+        $this->assertSame(-3, $this->class->activeStudents()->value('balance'));
+        $grant = ['students' => [$ctx['students'][0]['student_id']], 'amount' => 6, 'note' => 'Test', 'confirmed' => true];
+        foreach ([1, 2] as $_) {
+            $this->admin('ledger/grants', $grant, 'grant')->assertOk();
+        }
+        $this->assertSame(3, $this->class->activeStudents()->value('balance'));
+        $grant['amount'] = 8;
+        $this->admin('ledger/grants', $grant, 'grant')->assertStatus(409);
+        $this->checkTotals();
+    }
+
+    public function test_ambiguous_import_and_incomplete_or_stale_snapshots(): void
+    {
+        config(['stars.expected_students' => 2]);
+        $input = $this->roster(2, 2);
+        $input['students'][1]['activation_code'] = $this->codes[1];
+        $this->admin('students/import', $input)->assertStatus(422);
+        $this->assertSame(0, $this->class->activeStudents()->count());
+        $this->prepare(2, 2);
+        $data = $this->packet([7, 7, 7]);
+        foreach (['student', 'course', 'duplicate', 'unknown', 'disabled', 'foreign', 'extra'] as $case) {
+            $bad = $data;
+            $bad['run_uuid'] = (string) Str::uuid();
+            switch ($case) {
+                case 'student': array_pop($bad['students']);
+                    break;
+                case 'course': array_pop($bad['students'][0]['courses']);
+                    break;
+                case 'duplicate': $bad['students'][] = $bad['students'][0];
+                    break;
+                case 'unknown': $bad['students'][0]['courses'][0]['marks'][] = '?';
+                    break;
+                case 'disabled': $bad['students'][0]['courses'][0]['course_code'] = 'SYN03';
+                    break;
+                case 'foreign': $bad['class_id']++;
+                    break;
+                case 'extra': $bad['students'][0]['total'] = 100;
+                    break;
+            }
+            $response = $this->api('sync', $bad);
+            if (in_array($case, ['student', 'course'])) {
+                $response->assertOk()->assertJsonPath('status', 'review');
+            } else {
+                $response->assertStatus($case === 'foreign' ? 404 : 422);
+            }
+        }
+        $this->assertSame(0, $this->class->rows('human_grades')->count());
+        $this->api('sync', $data)->assertOk();
+        $data['run_uuid'] = (string) Str::uuid();
+        $this->api('sync', $data)->assertStatus(409);
+        $course = $this->class->rows('human_courses')->where('course_code', 'SYN01')->value('id');
+        $this->admin("human/courses/$course", ['is_enabled' => 0, 'config_version' => $data['config_version']], null, 'PUT')->assertOk();
+        $this->publish()->assertStatus(409);
+        $this->assertCount(1, $this->context()['students'][0]['courses']);
+        $this->assertSame(0, $this->class->rows('transactions')->count());
+    }
+
+    public function test_permissions_and_token_lifecycle(): void
+    {
+        $this->get(self::ROOT.'admin')->assertRedirect(route('admin.login'));
+        $this->prepare();
+        Auth::forgetGuards();
+        $this->getJson(self::ROOT.'api/human/context')->assertUnauthorized();
+        $this->postJson(self::ROOT.'admin/human/runs/1/publish', [], ['Authorization' => 'Bearer '.$this->pat, 'Idempotency-Key' => 'abc'])->assertForbidden();
+        $this->getJson('https://localhost/api/user', ['Authorization' => 'Bearer '.$this->pat])->assertForbidden();
+        $other = $this->class->createToken('other', ['*']);
+        $this->api('context', null, $other->plainTextToken)->assertUnauthorized();
+        $next = $this->admin('sync-token')->assertOk()->json('token');
+        $this->api('context')->assertUnauthorized();
+        $this->api('context', null, $next)->assertOk();
+        $this->admin('sync-token', [], null, 'DELETE')->assertOk();
+        $this->api('context', null, $next)->assertUnauthorized();
+        $this->assertTrue($this->class->tokens()->whereKey($other->accessToken->id)->exists());
+        $this->pat = $this->admin('sync-token')->assertOk()->json('token');
+        $this->travel(31)->days();
+        $this->api('context')->assertUnauthorized();
+    }
+
+    private function webhook(int $update, int $id, string $text, string $type = 'private')
+    {
+        return $this->postJson(self::ROOT.'bot/7g/webhook', [
+            'update_id' => $update, 'message' => ['from' => ['id' => $id], 'chat' => compact('type', 'id'), 'text' => $text],
+        ], ['X-Telegram-Bot-Api-Secret-Token' => $this->secret]);
+    }
+
+    private function signed(int $id, int $offset = 0): string
+    {
+        $fields = ['auth_date' => now()->timestamp + $offset, 'signature' => 'a+b==', 'user' => json_encode(['id' => $id])];
+        $key = hash_hmac('sha256', $this->botToken, 'WebAppData', true);
+        $fields['hash'] = hash_hmac('sha256', urldecode(http_build_query($fields, '', "\n")), $key);
+
+        return http_build_query($fields);
+    }
+
+    public function test_private_activation_and_owner_access(): void
+    {
+        $ctx = $this->prepare(2);
+        $this->send([10, 11, 12]);
+        $this->postJson(self::ROOT.'bot/7g/webhook')->assertUnauthorized();
+        $this->webhook(1, 101, $this->codes[1], 'group')->assertStatus(422);
+        $this->webhook(1, 101, strtolower($this->codes[1]))->assertOk();
+        $this->assertNull($this->class->activeStudents()->value('telegram_id'));
+        $this->webhook(2, 101, $this->codes[1])->assertOk();
+        $this->webhook(2, 102, $this->codes[2])->assertOk();
+        $this->webhook(3, 102, $this->codes[1])->assertOk();
+        $this->assertSame(1, $this->class->activeStudents()->whereNotNull('telegram_id')->count());
+        $this->assertSame(3, $this->class->rows('bot_updates')->count());
+        Http::assertNothingSent();
+        $signed = $this->signed(101);
+        $login = fn ($raw) => $this->postJson(self::ROOT.'mini/session', ['initData' => $raw]);
+        foreach ([$this->signed(101, -301), $this->signed(101, 31), $signed.'a', $signed.'&user=1', $signed.'&bad=%xx'] as $bad) {
+            $login($bad)->assertUnauthorized();
+        }
+        $auth = ['Authorization' => 'Bearer '.$login($signed)->assertOk()->json('token')];
+        $login(implode('&', array_reverse(explode('&', $signed))))->assertUnauthorized();
+        $this->getJson(self::ROOT.'mini/me', $auth)->assertOk()->assertJsonPath('published', false)->assertJsonPath('balance', 0);
+        $this->getJson(self::ROOT.'mini/history', $auth)->assertExactJson(['items' => []]);
+        $this->publish()->assertOk();
+        $this->getJson(self::ROOT.'mini/me', $auth)->assertOk()->assertJsonPath('balance', 30)->assertJsonPath('available', 0);
+        $foreign = $this->class->rows('transactions')->where('student_id', $ctx['students'][1]['student_id'])->value('id');
+        $this->getJson(self::ROOT.'mini/history?transaction_id='.$foreign, $auth)->assertNotFound();
+        $this->getJson(self::ROOT.'mini/history', $auth)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.delta', 30);
+        config(['stars.outbound' => true]);
+        $this->webhook(4, 101, 'Мій баланс')->assertOk();
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($req) => $req['text'] === "Мій баланс — 30 ⭐\nЗ нього доступно на квитки в цьому семестрі — 0 ⭐");
+        $id = $ctx['students'][0]['student_id'];
+        $this->admin("students/$id/rebind", ['confirmed' => true, 'activation_code' => bin2hex(random_bytes(24))])->assertOk();
+        $this->getJson(self::ROOT.'mini/me', $auth)->assertUnauthorized();
+        $this->checkTotals();
+    }
+
+    public function test_blade_and_feature_switches(): void
+    {
+        $this->prepare();
+        $this->send([7, 8, 9]);
+        $this->get(self::ROOT.'app')->assertOk()->assertDontSee('Synthetic');
+        config(['stars.students' => false]);
+        $this->get(self::ROOT.'app')->assertNotFound();
+        foreach (['admin', 'admin/students', 'admin/learning', 'admin/ledger'] as $route) {
+            $this->withSession(['admin_logged_in' => true])->get(self::ROOT.$route)->assertOk()->assertSee('Stars');
+        }
+        config(['stars.enabled' => false]);
+        $this->get(self::ROOT.'admin')->assertNotFound();
+    }
+
+    public function test_group_grant_and_malformed_requests_do_not_partially_post(): void
+    {
+        $ids = array_column($this->prepare(12)['students'], 'student_id');
+        $data = ['students' => $ids, 'amount' => 5, 'confirmed' => true, 'note' => 'Together'];
+        $this->admin('ledger/grants', $data)->assertStatus(409);
+        $this->send([]);
+        $this->publish()->assertOk();
+        foreach ([0, -1, '1.5'] as $bad) {
+            $this->admin('ledger/grants', ['amount' => $bad] + $data)->assertStatus(422);
+        }
+        $this->admin('ledger/grants', ['students' => [$ids[0], $ids[0]]] + $data)->assertStatus(422);
+        $this->admin('ledger/grants', ['students' => [$ids[0], 999999]] + $data)->assertNotFound();
+        $this->assertSame(0, $this->class->rows('transactions')->count());
+        $this->admin('ledger/grants', $data)->assertOk()->assertJsonPath('total', 60);
+        $this->assertSame(12, $this->class->rows('transactions')->count());
+        $this->assertSame(1, $this->class->rows('transactions')->distinct()->count('action_id'));
+        $this->checkTotals();
+        $this->get(self::ROOT.'admin/ledger')->assertOk()->assertSee('Together');
+    }
+
+    public function test_file_fallback_replay_and_course_changes_need_review(): void
+    {
+        $this->prepare(2, 2);
+        $this->class->rows('human_roster')->where('student_id', $this->class->activeStudents()->max('id'))->update(['subgroup' => '2']);
+        $packet = $this->packet([6, 7, 8]);
+        $upload = \Illuminate\Http\UploadedFile::fake()->createWithContent('snapshot.json', json_encode($packet));
+        $this->withSession(['admin_logged_in' => true])->post(self::ROOT.'admin/human/file', ['file' => $upload], ['Accept' => 'application/json'])
+            ->assertOk()->assertJsonPath('total', 40);
+        $this->api('sync', $packet)->assertOk()->assertJsonPath('status', 'preview');
+        $this->assertSame(1, $this->class->rows('human_runs')->count());
+        $this->publish()->assertOk();
+        $id = $this->class->rows('human_courses')->where('course_code', 'SYN02')->value('id');
+        $this->admin("human/courses/$id", ['config_version' => $packet['config_version'], 'is_enabled' => false], null, 'PUT')->assertOk();
+        foreach ($this->context()['students'] as $student) {
+            $this->assertCount(1, $student['courses']);
+        }
+        $this->send([8, 7, 6])->assertJsonPath('review_count', 2);
+        $this->assertEquals(40, $this->class->rows('transactions')->sum('delta'));
+        $this->assertSame(2, $this->class->rows('human_revisions')->where('status', 'pending')->count());
+        $this->get(self::ROOT.'admin/ledger')->assertOk()->assertSee('Відкласти');
+    }
+
+    public function test_time_limits_and_reversible_access_gates(): void
+    {
+        $this->prepare();
+        for ($i = 1; $i <= 5; $i++) {
+            $this->webhook($i, 202, 'incorrect')->assertOk();
+        }
+        $this->webhook(6, 202, 'incorrect')->assertStatus(429);
+        $this->webhook(7, 101, $this->codes[1])->assertOk();
+        $token = $this->postJson(self::ROOT.'mini/session', ['initData' => $this->signed(101)])->assertOk()->json('token');
+        $this->travel(61)->minutes();
+        $this->getJson(self::ROOT.'mini/me', ['Authorization' => 'Bearer '.$token])->assertUnauthorized();
+        $this->travelTo(\Carbon\Carbon::parse('2026-12-20 22:10:00', 'UTC'));
+        $this->getJson(self::ROOT.'mini/me')->assertStatus(503)->assertHeader('Retry-After', '300')->assertJsonPath('code', 'maintenance');
+        $this->get(self::ROOT.'app')->assertStatus(503);
+        $this->travel(5)->minutes();
+        $this->get(self::ROOT.'app')->assertOk();
+        Http::assertNothingSent();
+    }
+
+    public function test_class_bound_pat_abilities_and_host_routes(): void
+    {
+        $this->prepare();
+        $this->class->tokens()->update(['abilities' => json_encode(['*'])]);
+        $this->api('context')->assertForbidden();
+        config(['stars.teacher' => 99]);
+        $this->admin('sync-token')->assertForbidden();
+        $this->api('context')->assertForbidden();
+        config(['stars.enabled' => false]);
+        DB::table('products')->insert(['name' => 'Synthetic', 'quantity' => 3, 'value' => 5]);
+        $this->get('https://localhost/fortune')->assertOk();
+        $this->get('https://localhost/fortune-2')->assertOk();
+        $this->assertEquals(3, DB::table('products')->where('name', 'Synthetic')->value('quantity'));
+    }
+
+    public function test_invariant_failure_rolls_back_decision_and_allows_retry(): void
+    {
+        $this->prepare();
+        $this->send([10, 11, 12]);
+        $this->publish()->assertOk();
+        $this->send([7, 7, 7]);
+        $row = $this->class->rows('human_revisions')->where('status', 'pending')->sole();
+        $path = "human/revisions/$row->id/decision";
+        $this->class->rows('students')->update(['balance' => 1]);
+        $this->admin($path, ['decision' => 'confirm'], 'decision')->assertStatus(409);
+        $this->assertSame(1, $this->class->rows('transactions')->count());
+        $this->assertSame('pending', $this->class->rows('human_revisions')->find($row->id)->status);
+        $this->class->rows('students')->update(['balance' => 30]);
+        $this->admin($path, ['decision' => 'confirm'], 'decision')->assertOk();
+        $this->checkTotals();
+    }
+
+    public function test_interrupted_publication_rolls_back_and_same_key_can_finish(): void
+    {
+        $this->prepare(3);
+        $this->send([10, 11, 12]);
+        $run = $this->class->rows('human_runs')->sole();
+        $url = "human/runs/$run->id/publish";
+        $writes = 0;
+        DB::listen(function ($query) use (&$writes) {
+            if (str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'stars_notices') && ++$writes === 2) {
+                throw new \RuntimeException('Synthetic interruption');
+            }
+        });
+        $this->admin($url, [], 'publish')->assertStatus(500)->assertDontSee('Synthetic interruption');
+        $this->assertSame(2, $writes);
+        $this->assertSame(0, $this->class->rows('notices')->count());
+        $this->assertSame(0, $this->class->rows('transactions')->count());
+        $this->assertSame(3, $this->class->rows('human_revisions')->where('status', 'preview')->count());
+        $this->assertNull($this->class->term()->published_at);
+        $this->checkTotals();
+        $this->admin($url, [], 'publish')->assertOk()->assertJsonPath('total', 90);
+        $this->admin($url, [], 'publish')->assertOk()->assertJsonPath('total', 90);
+        $this->assertSame(3, $this->class->rows('transactions')->count());
+        $this->checkTotals();
+    }
+
+    public function test_db_constraints_and_private_code_storage(): void
+    {
+        $this->prepare();
+        $code = $this->class->rows('activation_codes')->sole();
+        $this->assertSame(32, strlen($code->code_digest));
+        $this->assertTrue(hash_equals(hash_hmac('sha256', $this->codes[1], config('stars.activation'), true), $code->code_digest));
+        $this->assertFalse(str_contains(serialize($this->class->rows('actions')->get()), $this->codes[1]));
+        $this->assertFalse(str_contains(serialize($this->context()), $this->codes[1]));
+        foreach (['is_active' => 2, 'class_id' => 999999] as $field => $invalid) {
+            try {
+                $this->class->rows('students')->where('id', $code->student_id)->update([$field => $invalid]);
+                $this->fail("Constraint missing for $field");
+            } catch (\Illuminate\Database\QueryException $e) {
+                $this->assertContains((string) $e->getCode(), ['23000', 'HY000']);
+            }
+        }
+        $this->assertSame(1, $this->class->activeStudents()->count());
+    }
+}

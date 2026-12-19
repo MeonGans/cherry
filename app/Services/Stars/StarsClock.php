@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Services\Stars;
+
+use Carbon\CarbonImmutable;
+
+final class StarsClock
+{
+    public static function now(): CarbonImmutable
+    {
+        return CarbonImmutable::now('UTC');
+    }
+
+    public static function kyiv(): string
+    {
+        // The PHP 8.1 build bundled with OSPanel predates the IANA rename.
+        return in_array('Europe/Kyiv', timezone_identifiers_list(), true) ? 'Europe/Kyiv' : 'Europe/Kiev';
+    }
+
+    public static function resume(): ?CarbonImmutable
+    {
+        $kyiv = self::now()->setTimezone(self::kyiv());
+
+        return $kyiv->isMonday() && $kyiv->format('H:i') < '00:15'
+            ? $kyiv->startOfDay()->addMinutes(15) : null;
+    }
+}

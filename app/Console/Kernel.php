@@ -12,7 +12,9 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        // $schedule->command('inspire')->hourly();
+        if (config('stars.enabled')) {
+            $schedule->call(fn () => \App\Services\Stars\SemesterService::ensureCurrent())->everyMinute();
+        }
     }
 
     /**

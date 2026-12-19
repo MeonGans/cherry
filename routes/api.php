@@ -15,5 +15,7 @@ use Illuminate\Support\Facades\Route;
 */
 
 Route::middleware('auth:sanctum')->get('/user', function (Request $request) {
+    abort_if($request->user() instanceof \App\Models\Stars\SchoolClass, 403);
+
     return $request->user();
 });

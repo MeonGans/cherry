@@ -178,6 +178,11 @@
                     </a>
                 </li>
 
+                @if(config('stars.enabled') && session('admin_logged_in'))
+                    <li class="nav-item">
+                        <a href="{{ route('stars.admin') }}" class="nav-link group {{ request()->routeIs('stars.*') ? 'active' : '' }}">⭐ Stars</a>
+                    </li>
+                @endif
                 @foreach($menuGroups as $group)
                     <li class="menu nav-item">
                         <button

@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Stars 2.0 · HUMAN",
+  "version": "0.4.0",
+  "version_name": "0.4",
+  "description": "Перевірка тематичних 7-Г та синхронізація зі Stars за підтвердженням учителя.",
+  "background": { "service_worker": "worker.js" },
+  "host_permissions": ["https://cherry.camp/stars/api/human/*"],
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "storage"
+  ],
+  "action": {
+    "default_title": "Stars 0.4 · Перевірити 7-Г",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "star16.png",
+      "32": "star32.png",
+      "48": "star48.png",
+      "128": "star128.png"
+    }
+  },
+  "icons": {
+    "16": "star16.png",
+    "32": "star32.png",
+    "48": "star48.png",
+    "128": "star128.png"
+  }
+}

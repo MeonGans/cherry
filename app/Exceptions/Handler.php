@@ -23,8 +23,15 @@ class Handler extends ExceptionHandler
      */
     public function register(): void
     {
+        $this->renderable(fn (Throwable $e, $request) => \App\Services\Stars\Access\StarsErrors::render($e, $request));
+
         $this->reportable(function (Throwable $e) {
-            //
+            if (request()->is('stars/*')) {
+                // A query exception or an HTTP client trace may contain private data.
+                logger()->error('Stars request failed', ['type' => $e::class, 'line' => $e->getLine(), 'file' => basename($e->getFile())]);
+
+                return false;
+            }
         });
     }
 }

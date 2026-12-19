@@ -1,0 +1,284 @@
+{
+  "fixture": "SYNTHETIC_ONLY",
+  "student_count": 30,
+  "totals": {
+    "numeric": 882,
+    "na": 3,
+    "base_points": 3424,
+    "progress_points": 104,
+    "streak_points": 45,
+    "total": 3573
+  },
+  "students": [
+    {
+      "student_id": 8001,
+      "numeric": 31,
+      "na": 0,
+      "base_points": 131,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 142
+    },
+    {
+      "student_id": 8002,
+      "numeric": 31,
+      "na": 0,
+      "base_points": 128,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 139
+    },
+    {
+      "student_id": 8003,
+      "numeric": 31,
+      "na": 0,
+      "base_points": 129,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 140
+    },
+    {
+      "student_id": 8004,
+      "numeric": 30,
+      "na": 0,
+      "base_points": 124,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 135
+    },
+    {
+      "student_id": 8005,
+      "numeric": 31,
+      "na": 0,
+      "base_points": 127,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 138
+    },
+    {
+      "student_id": 8006,
+      "numeric": 30,
+      "na": 1,
+      "base_points": 123,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 134
+    },
+    {
+      "student_id": 8007,
+      "numeric": 28,
+      "na": 1,
+      "base_points": 118,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 129
+    },
+    {
+      "student_id": 8008,
+      "numeric": 31,
+      "na": 0,
+      "base_points": 129,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 140
+    },
+    {
+      "student_id": 8009,
+      "numeric": 31,
+      "na": 0,
+      "base_points": 127,
+      "progress_points": 6,
+      "streak_points": 5,
+      "total": 138
+    },
+    {
+      "student_id": 8010,
+      "numeric": 28,
+      "na": 0,
+      "base_points": 104,
+      "progress_points": 6,
+      "streak_points": 0,
+      "total": 110
+    },
+    {
+      "student_id": 8011,
+      "numeric": 28,
+      "na": 0,
+      "base_points": 104,
+      "progress_points": 4,
+      "streak_points": 0,
+      "total": 108
+    },
+    {
+      "student_id": 8012,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 112,
+      "progress_points": 4,
+      "streak_points": 0,
+      "total": 116
+    },
+    {
+      "student_id": 8013,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 106,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 108
+    },
+    {
+      "student_id": 8014,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 104,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 106
+    },
+    {
+      "student_id": 8015,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 105,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 107
+    },
+    {
+      "student_id": 8016,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 112,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 114
+    },
+    {
+      "student_id": 8017,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 110,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 112
+    },
+    {
+      "student_id": 8018,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 112,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 114
+    },
+    {
+      "student_id": 8019,
+      "numeric": 30,
+      "na": 0,
+      "base_points": 112,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 114
+    },
+    {
+      "student_id": 8020,
+      "numeric": 30,
+      "na": 0,
+      "base_points": 113,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 115
+    },
+    {
+      "student_id": 8021,
+      "numeric": 30,
+      "na": 0,
+      "base_points": 112,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 114
+    },
+    {
+      "student_id": 8022,
+      "numeric": 29,
+      "na": 1,
+      "base_points": 111,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 113
+    },
+    {
+      "student_id": 8023,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 110,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 112
+    },
+    {
+      "student_id": 8024,
+      "numeric": 27,
+      "na": 0,
+      "base_points": 102,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 104
+    },
+    {
+      "student_id": 8025,
+      "numeric": 30,
+      "na": 0,
+      "base_points": 112,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 114
+    },
+    {
+      "student_id": 8026,
+      "numeric": 28,
+      "na": 0,
+      "base_points": 105,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 107
+    },
+    {
+      "student_id": 8027,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 109,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 111
+    },
+    {
+      "student_id": 8028,
+      "numeric": 29,
+      "na": 0,
+      "base_points": 110,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 112
+    },
+    {
+      "student_id": 8029,
+      "numeric": 30,
+      "na": 0,
+      "base_points": 116,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 118
+    },
+    {
+      "student_id": 8030,
+      "numeric": 28,
+      "na": 0,
+      "base_points": 107,
+      "progress_points": 2,
+      "streak_points": 0,
+      "total": 109
+    }
+  ]
+}

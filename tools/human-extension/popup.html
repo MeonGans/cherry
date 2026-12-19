@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <title>Stars 2.0 · HUMAN</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="reader.js" defer></script>
+  <script src="scoring.js" defer></script>
+  <script src="sync.js" defer></script>
+  <script src="popup.js" defer></script>
+</head>
+<body>
+  <header><img src="star48.png" width="31" height="31" alt="">
+    <h1>Stars <span>2.0</span></h1><strong>HUMAN</strong><small>v0.4</small>
+  </header>
+  <main>
+    <div class="context"><b>7-Г</b><span>І семестр · 2026/2027</span></div>
+    <section id="start">
+      <h2>Перевірка тематичних</h2>
+      <p>Відкрийте «Аналітика → Оцінки → Підсумкові» у HUMAN і звірте навчальний рік. Можна почати із закритими рядками.</p>
+      <div class="filter">Пропускаємо СФН і курс «Здоров’я, безпека та добробут» з усіма підгрупами.</div>
+    </section>
+    <div id="status" role="status" aria-live="polite" hidden></div>
+    <section id="busy" hidden>
+      <progress id="progress" value="0" max="30" aria-label="Відкрито таблиць"></progress>
+      <p>Залиште це вікно відкритим до завершення перевірки.</p>
+    </section>
+    <div class="counters" id="numbers" hidden>
+      <span>У HUMAN<b id="human">—</b></span><span>СФН<b id="sfn">—</b></span>
+      <span>У Stars<b id="people">—</b></span><span>Відкрито<b id="opened">—</b></span>
+    </div>
+    <section id="results" hidden>
+      <div id="scorebox">
+        <div><span>Зірки за навчання</span><strong id="stars"></strong></div>
+        <div class="grades"><b id="grades"></b><span>тематичних</span></div>
+      </div>
+      <div class="parts"><span>За оцінки <b id="base"></b></span><span>Прогрес <b id="gain"></b></span><span>Серія <b id="streak"></b></span></div>
+      <p id="math"></p>
+      <details id="review">
+        <summary>Звірка класу й курсів</summary>
+        <p id="roster"></p><p id="compare"></p><p id="note"></p>
+      </details>
+      <details id="byStudent">
+        <summary>Зірки за рядками HUMAN</summary>
+        <p>Номер відповідає поточному порядку в HUMAN, з урахуванням пропущеного рядка СФН. Після зміни порядку повторіть перевірку.</p>
+        <div class="scroll"><table><thead><tr><th>№</th><th>Предм.</th><th>Оцінок</th><th>База</th><th>Прогрес</th><th>Серія</th><th>Разом</th></tr></thead>
+        <tbody id="studentRows"></tbody></table></div>
+      </details>
+    </section>
+    <section id="problem" hidden><p id="issues"></p></section>
+    <div id="buttons">
+      <button id="auto" type="button">Розгорнути й перевірити</button>
+      <button id="manual" class="secondary" type="button">Перевірити відкриті рядки</button>
+    </div>
+    <button id="stop" type="button" class="secondary" hidden>Зупинити</button>
+    <details id="connection">
+      <summary>Синхронізація з cherry.camp</summary>
+      <p>Вставте токен учителя один раз на сеанс Chrome. Для передачі потрібна нова перевірка.</p>
+      <input type="password" id="token" autocomplete="off" aria-label="Токен учителя" placeholder="Токен HUMAN">
+      <button type="button" id="prepare">Звірити зі Stars і перевірити клас</button>
+      <button type="button" id="forget" class="secondary">Забути токен</button>
+      <section id="confirm" hidden>
+        <pre id="mapping"></pre>
+        <p id="packet"></p>
+        <p>Після першої публікації Stars автоматично зараховує додатну різницю. Перевірте відповідність ПІБ, ID й семестру.</p>
+        <button type="button" id="send">Підтверджую відповідності. Надіслати</button>
+      </section>
+      <p id="result" role="status"></p>
+      <a hidden id="reviewLink" target="_blank" rel="noopener noreferrer">Переглянути в адмінці</a>
+    </details>
+    <footer>Локальна перевірка працює без надсилання</footer>
+  </main>
+</body>
+</html>
