@@ -5,7 +5,7 @@
   "version_name": "0.4",
   "description": "Перевірка тематичних 7-Г та синхронізація зі Stars за підтвердженням учителя.",
   "background": { "service_worker": "worker.js" },
-  "host_permissions": ["https://cherry.camp/stars/api/human/*"],
+  "host_permissions": ["https://run.cherry.camp/stars/api/human/*"],
   "permissions": [
     "activeTab",
     "scripting",
