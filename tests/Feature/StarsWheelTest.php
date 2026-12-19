@@ -104,6 +104,8 @@ final class StarsWheelTest extends TestCase
 
     public function test_manual_start_without_wheel_time(): void
     {
+        $this->assertFalse(\Illuminate\Support\Facades\Schema::hasTable('stars_lab_snapshots'));
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('stars.lab.snapshot'));
         $this->class->rows('wheel_events')->where('id', $this->event)->update(['wheel_starts_at' => null]);
         $this->admin('start')->assertConflict();
         $this->start(1);

@@ -19,6 +19,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        if (config('stars.lab') && $this->app->runningInConsole()) {
+            $this->loadMigrationsFrom(database_path('stars-test'));
+        }
     }
 }

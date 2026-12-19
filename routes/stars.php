@@ -29,6 +29,7 @@ Route::prefix(config('stars.lab') ? 'stars-test' : 'stars')->name('stars.')->mid
         if (config('stars.lab')) {
             Route::get('lab', [\App\Http\Controllers\Stars\Admin\LabController::class, 'index'])->name('lab');
             Route::post('lab', [\App\Http\Controllers\Stars\Admin\LabController::class, 'run'])->name('lab.run');
+            Route::post('lab/snapshots', [\App\Http\Controllers\Stars\Admin\LabController::class, 'snapshot'])->name('lab.snapshot');
         }
         Route::controller(StarsController::class)->group(function () {
             Route::get('/', 'index')->name('admin');

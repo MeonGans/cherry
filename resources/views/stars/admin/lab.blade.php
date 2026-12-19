@@ -19,6 +19,7 @@
     @endif
 </section>
 @if($student)
+    @include('stars.admin.lab-snapshots')
     <section class="panel space-y-3">
         <h2>Баланс і сповіщення</h2>
         <form class="flex flex-wrap gap-2" method="post" action="{{ route('stars.lab.run') }}">

@@ -68,6 +68,143 @@ final class StarsLabTest extends TestCase
             ['scenario' => $op, 'action_key' => (string) Str::uuid()] + $data)->assertRedirect(self::ROOT.'admin/lab');
     }
 
+    private function snapshot(string $operation, array $fields = [])
+    {
+        return $this->postJson(self::ROOT.'admin/lab/snapshots', ['operation' => $operation] + $fields);
+    }
+
+    public function test_restore_replays_the_same_tickets_and_stock_then_undo_recovers_the_finished_draw(): void
+    {
+        $this->scenario('seed');
+        $class = ClassAccess::current();
+        $this->scenario('grade');
+        $this->scenario('adjust');
+        $this->scenario('collector');
+        $this->scenario('exchange');
+        $this->scenario('tickets');
+        $this->scenario('crowd');
+        $this->travel(5)->seconds();
+        $this->scenario('close');
+        $event = $class->rows('wheel_events')->sole()->id;
+        $url = self::ROOT."admin/wheel/events/$event/";
+        $post = fn ($command, $data = []) => $this->postJson($url.$command, $data + ['action_key' => (string) Str::uuid()])->assertOk();
+        $product = $this->postJson(self::ROOT.'admin/wheel/products', [
+            'name' => 'Test Panda', 'quantity' => 3, 'value' => 2, 'action_key' => (string) Str::uuid(),
+        ])->assertOk()->json('product_id');
+        $this->putJson($url.'prizes', ['kind' => 'physical', 'quantity' => 2, 'product_id' => $product,
+            'action_key' => (string) Str::uuid()])->assertOk();
+        $class->rows('wheel_prizes')->where('kind', 'stars')->update(['remaining_qty' => 0]);
+        $tickets = $class->rows('tickets')->orderBy('draw_order')->get()->all();
+        $balance = fn () => $class->rows('students')->orderBy('id')->pluck('balance', 'id')->all();
+        $before = $balance();
+        $savedTime = StarsClock::now()->timestamp;
+        $this->snapshot('save', ['name' => 'Перед запуском'])->assertRedirect();
+        $saved = $class->rows('lab_snapshots')->sole();
+        $this->assertSame(33, $saved->tickets);
+        $this->assertSame(2, $saved->prizes);
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('/stars-test/admin/lab#snapshots');
+        $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Перед запуском')->assertSee('Квитків 33');
+        $restore = ['snapshot_id' => $saved->id, 'confirmed' => 1];
+        $ticket = ['ticket_id' => $tickets[0]->id];
+        $post('start');
+        $spin = $post('spin', $ticket)->json('spin_id');
+        $post('shown', $ticket);
+        $this->postJson(self::ROOT."admin/wheel/spins/$spin/claim", ['action_key' => (string) Str::uuid()])->assertOk();
+        $summary = $this->getJson($url.'preview')->assertOk()->assertJsonPath('count', 32)->json();
+        $post('finish', $summary + ['confirmed' => 1]);
+        $after = $balance();
+        $this->assertNotSame($before, $after);
+        $this->assertSame(2, $class->rows('products')->value('quantity'));
+        $this->travel(3)->hours();
+        $this->snapshot('restore', $restore)->assertRedirect();
+        $this->assertSame($savedTime, StarsClock::now()->timestamp);
+        $this->assertSame($before, $balance());
+        $this->assertEquals($tickets, $class->rows('tickets')->orderBy('draw_order')->get()->all());
+        $this->assertSame(3, $class->rows('products')->value('quantity'));
+        $this->assertSame(2, $class->rows('product_allocations')->value('quantity'));
+        $this->assertSame(0, $class->rows('spins')->count());
+        $this->assertSame('planned', $class->rows('wheel_events')->value('status'));
+        $undo = $class->rows('lab_snapshots')->where('automatic', true)->sole();
+        $this->snapshot('restore', ['snapshot_id' => $undo->id, 'confirmed' => 1])->assertRedirect();
+        $this->assertSame($after, $balance());
+        $this->assertSame('finished', $class->rows('wheel_events')->value('status'));
+        $this->assertNotNull($class->rows('spins')->sole()->claimed_at);
+        $this->assertSame(1, $class->rows('product_allocations')->value('quantity'));
+        $this->snapshot('restore', $restore)->assertRedirect();
+        $post('start');
+        $post('spin', $ticket)->assertJsonPath('result.label', 'Test Panda');
+        $this->assertSame(2, $class->rows('lab_snapshots')->count());
+        $this->snapshot('delete', $restore)->assertRedirect();
+        $this->assertSame(1, $class->rows('spins')->count());
+        $this->snapshot('restore', $restore)->assertNotFound();
+        Http::assertNothingSent();
+    }
+
+    public function test_restore_rolls_back_the_entire_draw_and_undo_point_if_a_write_fails(): void
+    {
+        $this->scenario('seed');
+        $this->scenario('exchange');
+        $this->scenario('tickets');
+        $class = ClassAccess::current();
+        $this->snapshot('save', ['name' => 'Open'])->assertRedirect();
+        $args = ['snapshot_id' => $class->rows('lab_snapshots')->value('id'), 'confirmed' => true];
+        $this->scenario('plus');
+        $this->snapshot('restore', $args)->assertRedirect();
+        $undo = $class->rows('lab_snapshots')->where('automatic', true)->value('id');
+        $this->travel(10)->seconds();
+        $this->scenario('close');
+        $tickets = $class->rows('tickets')->orderBy('id')->get()->all();
+        $time = StarsClock::now()->timestamp;
+        $fail = true;
+        DB::listen(function ($query) use (&$fail) {
+            if ($fail && str_starts_with($query->sql, 'insert into') && str_contains($query->sql, 'stars_tickets')) {
+                $fail = false;
+                throw new \RuntimeException('Interrupted test restore');
+            }
+        });
+        $this->snapshot('restore', $args)->assertStatus(500);
+        $this->assertFalse($fail);
+        $this->assertSame($time, StarsClock::now()->timestamp);
+        $this->assertSame($undo, $class->rows('lab_snapshots')->where('automatic', true)->value('id'));
+        $this->assertEquals($tickets, $class->rows('tickets')->orderBy('id')->get()->all());
+        $this->assertSame('closed', $class->rows('exchanges')->sole()->status);
+        $this->snapshot('restore', $args)->assertRedirect();
+        $this->assertSame('scheduled', $class->rows('exchanges')->sole()->status);
+        $this->assertSame(1, $class->rows('semesters')->count());
+    }
+
+    public function test_snapshot_rejects_unconfirmed_and_damaged_restores_and_preserves_activation(): void
+    {
+        $this->snapshot('save', ['name' => 'X'])->assertRedirect(self::ROOT.'login');
+        $this->scenario('seed');
+        $class = ClassAccess::current();
+        $this->snapshot('save', ['name' => ''])->assertUnprocessable();
+        $this->snapshot('save', ['name' => 'First'])->assertRedirect();
+        $id = $class->rows('lab_snapshots')->value('id');
+        $args = ['snapshot_id' => $id, 'confirmed' => true];
+        $this->snapshot('delete', ['snapshot_id' => $id])->assertUnprocessable();
+        $this->snapshot('restore', ['snapshot_id' => $id])->assertUnprocessable();
+        $student = $class->activeStudents()->min('id');
+        $class->rows('students')->where('id', $student)->update(['telegram_id' => 12345, 'activated_at' => StarsClock::now()]);
+        $this->scenario('plus');
+        $class->rows('outbox')->update(['status' => 'sending']);
+        $this->snapshot('restore', $args)->assertConflict();
+        $class->rows('outbox')->update(['status' => 'ready']);
+        $this->snapshot('save', ['name' => 'Queued'])->assertRedirect();
+        $queued = $class->rows('lab_snapshots')->max('id');
+        $this->snapshot('restore', $args)->assertRedirect();
+        $this->assertSame(12345, $class->activeStudents()->find($student)->telegram_id);
+        $this->assertSame(0, $class->rows('outbox')->count());
+        $this->snapshot('restore', ['snapshot_id' => $queued, 'confirmed' => true])->assertRedirect();
+        $this->assertSame('cancelled', $class->rows('outbox')->sole()->status);
+        $class->rows('lab_snapshots')->where('id', $id)->update(['payload' => 'broken']);
+        $this->snapshot('restore', $args)->assertConflict();
+        $this->assertSame(10, $class->activeStudents()->find($student)->balance);
+        config(['stars.lab' => false]);
+        $this->snapshot('restore', $args)->assertNotFound();
+        Http::assertNothingSent();
+    }
+
     public function test_routes_seed_scenarios_game_and_wheel(): void
     {
         $this->get('https://run.cherry.camp/stars/app')->assertNotFound();

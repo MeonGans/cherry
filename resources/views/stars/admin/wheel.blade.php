@@ -7,6 +7,7 @@
 <div class="space-y-5">
     @unless($settings)
         <div class="flex flex-wrap gap-2">
+            @if(config('stars.lab'))<a class="btn btn-outline-primary" href="{{ route('stars.lab') }}#snapshots">Збереження класу</a>@endif
             @if($event)<a class="btn btn-outline-primary" href="{{ route('stars.rehearsal',$event->id) }}">Репетиція колеса</a>@endif
             <a class="btn btn-primary" href="{{ route('stars.products',['event'=>$event?->id]) }}">Фізичні товари</a>
             @if($event)<a class="btn" href="#prizes">Призовий фонд</a><a class="btn" href="#tickets">Квитки та виграші</a>@endif

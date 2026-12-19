@@ -6,6 +6,7 @@ use App\Services\Stars\Access\Roster;
 use App\Services\Stars\Actions;
 use App\Services\Stars\ClassAccess;
 use App\Services\Stars\Lab\Scenarios;
+use App\Services\Stars\Lab\Snapshots;
 use App\Services\Stars\SemesterService;
 use App\Services\Stars\StarsClock;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 
 final class LabController
 {
-    public function index(Request $request)
+    public function index(Request $request, Snapshots $snapshots)
     {
         abort_unless(config('stars.lab'), 404);
         $class = ClassAccess::teacher($request);
@@ -26,7 +27,33 @@ final class LabController
             ->latest('n.id')->limit(40)->get(['n.student_id', 'n.kind', 'n.visible_at', 'n.suppressed_at', 'o.status', 'o.error_code']);
         $game = $student ? $class->rows('firefly_games')->where('student_id', $student->id)->where('status', 'playing')->latest('id')->first() : null;
 
-        return view('stars.admin.lab', compact('class', 'student', 'now', 'period', 'notices', 'game'));
+        $saves = $snapshots->listing($class);
+
+        return view('stars.admin.lab', compact('class', 'student', 'now', 'period', 'notices', 'game', 'saves'));
+    }
+
+    public function snapshot(Request $request, Snapshots $snapshots)
+    {
+        abort_unless(config('stars.lab'), 404);
+        ClassAccess::teacher($request);
+        $data = $request->validate([
+            'operation' => 'required|in:save,restore,delete',
+            'name' => 'required_if:operation,save|string|max:100',
+            'snapshot_id' => 'required_unless:operation,save|integer|min:1',
+            'confirmed' => 'accepted_if:operation,restore,delete',
+        ]);
+        try {
+            $snapshots->apply($request, $data);
+        } catch (\DomainException $e) {
+            return $request->expectsJson() ? response()->json(['message' => $e->getMessage()], 409)
+                : to_route('stars.lab')->withErrors([$e->getMessage()]);
+        }
+
+        return to_route('stars.lab')->with('success', match ($data['operation']) {
+            'save' => 'Стан тестового класу збережено.',
+            'restore' => 'Стан класу відновлено. Онови вкладки колеса, проєктор і мініапку. Попередній стан доступний в автозбереженні.',
+            'delete' => 'Збереження видалено. Поточний стан класу не змінився.',
+        });
     }
 
     public function run(Request $request, Roster $roster, Scenarios $scenarios)

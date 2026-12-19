@@ -53,7 +53,7 @@ final class StarsErrors
         }
         $body = ['code' => $code, 'message' => $message, 'request_id' => self::requestId($request)];
         if ($request->is('stars/admin/*', 'stars-test/admin/*') && ! $request->expectsJson() && in_array($status, [409, 422], true) && $request->hasSession()) {
-            if ($request->routeIs('stars.lab.run')) {
+            if ($request->routeIs('stars.lab.run', 'stars.lab.snapshot')) {
                 return redirect()->route('stars.lab')->withErrors([$message]);
             }
             if ($request->routeIs('stars.products.*')) {
