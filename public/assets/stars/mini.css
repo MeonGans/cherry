@@ -48,6 +48,8 @@ body.orbit {min-height:100dvh; padding-top:max(12px,env(safe-area-inset-top),var
 #classLink,#gear {font-size:.76rem; background:#ffffff08}
 #classLink {margin-left:clamp(4px,2vw,10px)}
 #classLink[hidden] + #balance {margin-inline:auto}
+main:has(#games:not([hidden]) #field:not([hidden]) #glade:not([hidden])) #classLink {display:none}
+main:has(#games:not([hidden]) #field:not([hidden]) #glade:not([hidden])) #balance {margin-inline:auto}
 #gear {display:grid; place-items:center; padding:8px}
 #balance {margin-left:auto; border-radius:var(--r); background:var(--panel); color:var(--gold); padding:7px 10px; white-space:nowrap}
 .orbit svg {width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
@@ -200,9 +202,8 @@ body.orbit {min-height:100dvh; padding-top:max(12px,env(safe-area-inset-top),var
 #glade button span {position:absolute; bottom:4%; right:9%; color:white; text-shadow:0 1px 2px black}
 #glade button.lit {background:#fff9b9; box-shadow:0 0 16px #dcfe5a; outline:3px solid #eaff89}
 #glade button.lit img {opacity:1}
-#glade .wrong {outline:3px solid #ff8f94; position:relative}
-#glade .wrong:after {content:'×'; position:absolute; inset:0; display:grid; place-items:center; border-radius:50%; background:#78203a; color:#fff; font-size:2rem}
-#glade .correct {outline:3px solid #c9ff6b}
+#glade button.wrong {background:#972c50; outline:3px solid #ff94a6}
+#glade button.wrong:after {content:'×'; position:absolute; inset:0; color:white; font-size:2.25rem}
 
 /* Tickets */
 .orbit .ticket-card {color:white; background:radial-gradient(ellipse at top left,#603664,transparent 68%),linear-gradient(130deg,#30254c,#1a2039); border-color:#575071}

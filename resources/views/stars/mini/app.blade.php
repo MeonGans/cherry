@@ -9,7 +9,7 @@
     @else
         <script src="https://telegram.org/js/telegram-web-app.js"></script>
     @endif
-    <link rel="stylesheet" href="/assets/stars/mini.css?v=14.1">
+    <link rel="stylesheet" href="/assets/stars/mini.css?v=14.2">
 </head>
 <body class="orbit" data-api="/{{ config('stars.lab') ? 'stars-test' : 'stars' }}/mini/">
 @if(config('stars.lab'))<strong class="lab-mark">TEST · Тестовий клас</strong>@endif
@@ -72,7 +72,7 @@
             @endforeach
         </div>
         <div id="field" hidden>
-            <button id="backGames">‹ До ігор</button>
+            <button id="backGames">‹ Усі ігри</button>
             <div id="intro">
                 <img src="/assets/stars/ui/game_fireflies.png" alt="">
                 <h2>Світлячки</h2><small>Запам’ятай порядок і повтори його</small>
@@ -133,7 +133,7 @@
 </dialog>
 <dialog id="confirm" aria-label="Підтвердження"><div id="summary"></div><div class="row"><button id="back" data-close>Назад</button><button class="primary" id="approve"></button></div></dialog>
 @foreach(['portrait','wardrobe','wallet','fireflies','mini'] as $script)
-    <script src="/assets/stars/{{ $script }}.js?v=14.1"></script>
+    <script src="/assets/stars/{{ $script }}.js?v=14.2"></script>
 @endforeach
 </body>
 </html>

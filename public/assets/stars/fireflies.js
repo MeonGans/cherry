@@ -37,6 +37,7 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
     function startScreen() {
         el('library').hidden = true;
         el('field').hidden = false;
+        el('intro').hidden = false;
         set('stage','');
         set('signal','');
         glade.hidden = true;
@@ -61,12 +62,21 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
             } catch { audio = null; }
         }
     }
-    function stop() {
+    function clearLights() {
+        dots.forEach(d => {
+            clearTimeout(d.timer);
+            d.classList.remove('wrong','lit');
+        });
+    }
+    function stop(showResult = false) {
         generation++;
         lock(true);
+        clearLights();
         game = null;
-        glade.hidden = el('exit').hidden = true;
-        el('intro').hidden = el('play').hidden = el('classLink').hidden = el('backGames').hidden = false;
+        glade.hidden = !showResult;
+        el('intro').hidden = showResult;
+        el('exit').hidden = true;
+        el('play').hidden = el('classLink').hidden = el('backGames').hidden = false;
         set('play','Зіграти ще');
     }
     function leave(done = library) {
@@ -86,7 +96,7 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         completed = game.level - 1;
         update();
         lock(true);
-        dots.forEach(d => d.classList.remove('wrong','lit','correct'));
+        clearLights();
         glade.hidden = el('exit').hidden = false;
         el('intro').hidden = el('play').hidden = el('classLink').hidden = el('backGames').hidden = true;
         set('stage','Рівень ' + game.level);
@@ -110,10 +120,9 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         lock(true);
         submit('fireflies/' + game.game + '/answer',{level,version,positions:turns},async result => {
             if (result.status === 'completed') {
-                stop();
-                glade.hidden = false;
+                stop(true);
                 dots[n-1].classList.add('wrong');
-                dots[result.expected-1].classList.add('correct');
+                dots[result.expected-1].classList.add('lit');
                 completed = levels(result.score);
                 set('stage','Пройдено рівнів · ' + completed);
                 set('signal','Крок ' + result.mistake + ' · потрібен №' + result.expected +
