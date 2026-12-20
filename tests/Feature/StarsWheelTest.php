@@ -6,6 +6,9 @@ use App\Models\Product;
 use App\Services\Stars\ClassAccess;
 use App\Services\Stars\ExchangeService;
 use App\Services\Stars\StarsClock;
+use App\Services\Stars\WheelPrizePack;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
@@ -26,6 +29,8 @@ final class StarsWheelTest extends TestCase
     private $event;
 
     private $exchange;
+
+    private ?string $packRoot = null;
 
     protected function setUp(): void
     {
@@ -53,6 +58,9 @@ final class StarsWheelTest extends TestCase
 
     protected function tearDown(): void
     {
+        if ($this->packRoot) {
+            File::deleteDirectory($this->packRoot);
+        }
         if (getenv('STARS_TEST_MYSQL') === '1' && $this->app) {
             DB::rollBack();
         }
@@ -100,6 +108,157 @@ final class StarsWheelTest extends TestCase
     private function current(): array
     {
         return ['ticket_id' => $this->class->rows('tickets')->where('status', 'current')->sole()->id];
+    }
+
+    private function pack(array $args = [], int $status = 0): string
+    {
+        if (! $this->packRoot) {
+            $this->withoutMockingConsoleOutput();
+            $this->packRoot = storage_path('framework/testing/wheel-'.Str::uuid());
+            $this->app->usePublicPath($this->packRoot.'/public');
+        }
+        $code = Artisan::call('stars:wheel-prizes', $args + [
+            '--class' => (string) $this->class->class_id, '--event' => (string) $this->event,
+        ]);
+        $output = Artisan::output();
+        $this->assertSame($status, $code, $output);
+
+        return $output;
+    }
+
+    public function test_pack_is_scoped_to_event_and_rehearsal_is_read_only(): void
+    {
+        $class = $this->class;
+        $semester = $class->rows('semesters')->insertGetId($class->fields() + ['name' => 'Other', 'starts_at' => '2027-01-01 00:00:00']);
+        $other = $class->rows('wheel_events')->insertGetId($class->fields() + [
+            'semester_id' => $semester, 'name' => 'Other', 'status' => 'planned', 'wheel_starts_at' => '2027-05-01 10:00:00',
+        ]);
+        $class->rows('wheel_prizes')->insert($class->fields() + [
+            'event_id' => $other, 'kind' => 'stars', 'prize_key' => 'stars/30', 'label' => '30 ⭐',
+            'initial_qty' => 30, 'remaining_qty' => 20, 'stars_amount' => 30,
+        ]);
+        $saved = $class->rows('wheel_prizes')->sole();
+        $this->pack(['--apply' => true, '--event' => (string) $other], 1);
+        $this->pack(['--apply' => true]);
+        $this->assertEquals($saved, $class->rows('wheel_prizes')->where('event_id', $other)->sole());
+        $this->assertFalse($class->rows('product_allocations')->where('event_id', $other)->exists());
+        $path = "wheel/rehearsal/$this->event";
+        $url = self::ROOT.'admin/'.$path;
+        $this->admin("/$path/start", ['student_id' => $this->student])->assertRedirect();
+        $run = ['run' => $this->get($url)->assertOk()->viewData('run')['id']];
+        $this->admin("/$path/spin", $run)->assertRedirect();
+        $state = $this->getJson("$url/state")->assertOk()->json('result');
+        $this->get("$url/screen")->assertOk()->assertSee('РЕПЕТИЦІЯ')->assertSee($state['unit']);
+        $this->mini('tickets')->assertJsonMissingPath('rehearsal.thumbnail');
+        $this->admin("/$path/shown", $run)->assertRedirect();
+        $this->mini('tickets')->assertJsonPath('rehearsal.unit', $state['unit'])->assertJsonPath('rehearsal.thumbnail',
+            str_replace('/images/', '/thumbs/', $state['sectors'][$state['target']]['image_url']));
+        $this->admin("/$path/claim", $run)->assertRedirect();
+        $this->admin("/$path/finish", $run)->assertRedirect();
+        $this->assertSame(74, (int) $class->rows('product_allocations')->sum('quantity'));
+        $this->assertSame(74, (int) $class->rows('products')->sum('quantity'));
+        foreach (['tickets', 'spins', 'notices'] as $table) {
+            $this->assertSame(0, $class->rows($table)->count());
+        }
+        Http::assertNothingSent();
+    }
+
+    public function test_pack_preflight_conflicts_and_manual_stock(): void
+    {
+        $this->assertStringContainsString('2026-12-21', $this->pack(['--events' => true]));
+        $apply = ['--apply' => true];
+        $this->pack($apply + ['--class' => '99999'], 1);
+        $this->pack($apply + ['--event' => '99999'], 1);
+        $this->assertStringContainsString('13 / 74', $this->pack(['--dry-run' => true]));
+        $this->assertFalse(is_dir(public_path(WheelPrizePack::PUBLIC_DIR)));
+        $this->assertSame(0, $this->class->rows('products')->count());
+        $id = $this->admin('/wheel/products', ['name' => 'Lion mini 1 шт', 'quantity' => 16, 'value' => 5])->assertOk()->json('product_id');
+        $this->assertStringContainsString('--map=lion_mini:ID', $this->pack($apply, 1));
+        $this->assertSame(1, $this->class->rows('products')->count());
+        $this->assertSame(0, $this->class->rows('product_allocations')->count());
+        $this->pack($apply + ['--map' => ['lion_mini:999999']], 1);
+        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 15, 'product_id' => $id])->assertOk();
+        $this->pack($apply + ['--map' => ["lion_mini:$id"]], 1);
+        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 16, 'expected' => 15, 'product_id' => $id])->assertOk();
+        $this->pack($apply + ['--map' => ["lion_mini:$id"]]);
+        $this->assertSame(13, $this->class->rows('products')->count());
+        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 3, 'expected' => 16, 'product_id' => $id])->assertOk();
+        $this->assertStringContainsString('розбіжність', $this->pack($apply));
+        $this->assertSame(3, $this->class->rows('product_allocations')->where('product_id', $id)->value('quantity'));
+        $this->assertSame(16, $this->class->rows('wheel_prizes')->where('prize_key', 'sweets/lion_mini')->value('initial_qty'));
+    }
+
+    public function test_pack_corruption_rolls_back_including_audit_and_images(): void
+    {
+        $this->pack(['--events' => true]);
+        $source = $this->packRoot.'/source';
+        File::copyDirectory(base_path('docs/Stars_Wheel_Prizes_v1.0'), $source);
+        $this->app->instance(WheelPrizePack::class, new WheelPrizePack($source));
+        file_put_contents($source.'/thumbs/prize_13_harry_potter.webp', 'broken');
+        $this->assertStringContainsString('SHA256', $this->pack(['--apply' => true], 1));
+        foreach (['products', 'wheel_prizes', 'product_allocations'] as $table) {
+            $this->assertSame(0, $this->class->rows($table)->count());
+        }
+        $this->assertSame(0, $this->class->rows('actions')->where('operation', 'wheel.prizes.import')->count());
+        $this->assertFalse(is_dir(public_path(WheelPrizePack::PUBLIC_DIR)));
+    }
+
+    public function test_pack_import_all_images_replay_and_late_delivery(): void
+    {
+        $apply = ['--apply' => true];
+        $this->admin('prizes', ['kind' => 'stars', 'stars_amount' => 50, 'quantity' => 2])->assertOk();
+        $digital = $this->class->rows('wheel_prizes')->sole();
+        $events = $this->class->rows('wheel_events')->get();
+        $this->pack($apply);
+        $this->assertEquals($events, $this->class->rows('wheel_events')->get());
+        $this->assertEquals($digital, $this->class->rows('wheel_prizes')->find($digital->id));
+        $this->assertSame(74, (int) $this->class->rows('product_allocations')->sum('quantity'));
+        $this->assertSame(74, (int) $this->class->rows('products')->sum('quantity'));
+        $this->assertCount(26, File::allFiles(public_path(WheelPrizePack::PUBLIC_DIR)));
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('thumbs/lion_mini.webp')->assertSee('1 мінібатончик');
+        $this->start(14);
+        $items = app(WheelPrizePack::class)->items();
+        foreach ($items as $key => $item) {
+            // Only this isolated fixture forces the winner, the draw still goes through the real HTTP endpoint.
+            $this->class->rows('wheel_prizes')->update(['is_enabled' => 0]);
+            $this->class->rows('wheel_prizes')->where('prize_key', 'sweets/'.$key)->update(['is_enabled' => 1]);
+            $ticket = $this->current();
+            $spin = $this->admin('spin', $ticket)->assertOk()->json();
+            $this->admin('spin', $ticket)->assertExactJson($spin);
+            $url = self::ROOT."wheel/$this->event/";
+            $state = $this->getJson($url.'state')->assertOk()->json('result');
+            $this->assertSame($item['name'], $state['label']);
+            $this->assertSame($item['unit'], $state['unit']);
+            $this->assertSame('/assets/stars/wheel-prizes/1.0/images/'.$key.'.webp', $state['sectors'][$state['target']]['image_url']);
+            $this->get($url.'screen')->assertOk()->assertSee($item['name'])->assertSee($item['unit'])->assertDontSee('quantity')->assertDontSee('Забрати');
+            $this->admin('shown', $ticket)->assertOk();
+            $this->mini('tickets')->assertOk()->assertJsonFragment(['prize' => $item['name'], 'unit' => $item['unit'],
+                'asset' => '/assets/stars/wheel-prizes/1.0/thumbs/'.$key.'.webp', 'claimed' => false]);
+            if ($key === 'lion_mini') {
+                $lion = $spin['spin_id'];
+                $this->assertStringContainsString('15/16', $this->pack($apply));
+                $this->assertSame(15, $this->class->rows('products')->where('name', 'Lion Mini')->value('quantity'));
+                $this->assertSame(1, $this->class->rows('actions')->where('operation', 'wheel.prizes.import')->count());
+            }
+        }
+        $this->pack($apply + ['--withdraw' => true]);
+        $this->assertSame(0, (int) $this->class->rows('product_allocations')->sum('quantity'));
+        $this->assertSame(61, (int) $this->class->rows('products')->sum('quantity'));
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Бракує призів · 1');
+        $ticket = $this->current();
+        $this->admin('spin', $ticket)->assertConflict()->assertJsonPath('code', 'wheel_empty');
+        $this->assertSame($ticket, $this->current());
+        $this->admin('finish', $this->admin('preview')->json() + ['confirmed' => 1])->assertOk();
+        $this->pack($apply, 1);
+        $this->assertSame(13, $this->class->rows('tickets')->where('status', 'used')->count());
+        $this->mini('tickets')->assertJsonFragment(['prize' => 'Lion Mini', 'claimed' => false]);
+        $this->admin("/wheel/spins/$lion/claim")->assertOk();
+        $this->admin("/wheel/spins/$lion/claim")->assertOk();
+        $this->assertSame(15, $this->class->rows('products')->where('name', 'Lion Mini')->value('quantity'));
+        $notice = $this->class->rows('notices')->where('kind', 'wheel_claim')->sole();
+        $this->assertSame('Lion Mini · 1 мінібатончик', json_decode($notice->data_json, true)['label']);
+        $this->mini('tickets')->assertJsonFragment(['prize' => 'Lion Mini', 'claimed' => true]);
+        Http::assertNothingSent();
     }
 
     public function test_manual_start_without_wheel_time(): void
@@ -353,6 +512,43 @@ final class StarsWheelTest extends TestCase
         $check(self::ROOT."wheel/$this->event");
     }
 
+    public function test_existing_rehearsal_and_saved_spin_show_legacy_chests_without_rewriting_results(): void
+    {
+        $items = $this->class->rows('items')->where('channel', 'wheel')->pluck('id');
+        $this->admin('prizes', ['kind' => 'chest', 'quantity' => 1, 'items' => $items->all()])->assertOk();
+        $this->start(1);
+        $result = $this->admin('spin', $this->current())->assertOk()->json('result');
+        // Before 2.0.4, chest sectors only had a name and a null image, even when the chest won.
+        foreach ($result['sectors'] as $i => $sector) {
+            $result['sectors'][$i]['image_url'] = null;
+        }
+        $result['sectors'][0] = ['name' => '30 ⭐', 'image_url' => null];
+        $result['sectors'][1]['image_url'] = '/assets/stars/products/existing.png';
+        $saved = json_encode($result, JSON_THROW_ON_ERROR);
+        $this->class->rows('spins')->update(['result_json' => $saved]);
+        $key = 'stars:wheel:rehearsal:'.$this->class->class_id;
+        $run = ['student' => $this->student, 'event' => $this->event, 'phase' => 'spin',
+            'ticket' => ['number' => 'Т-1', 'alias' => 'Alias 1'], 'result' => $result];
+        cache()->put($key, $run, 3600);
+
+        foreach (["admin/wheel/rehearsal/$this->event", "wheel/$this->event"] as $path) {
+            $url = self::ROOT.$path;
+            $this->getJson("$url/state")->assertOk()
+                ->assertJsonPath('result.sectors.0.image_url', null)
+                ->assertJsonPath('result.sectors.1.image_url', '/assets/stars/products/existing.png')
+                ->assertJsonPath('result.sectors.2.image_url', '/assets/stars/ui/chest_winter.png')
+                ->assertJsonPath('result.sectors.'.$result['target'].'.image_url', '/assets/stars/ui/chest_winter.png')
+                ->assertJsonPath('result.label', $result['label']);
+            $this->get("$url/screen")->assertOk()
+                ->assertSee('src="/assets/stars/ui/chest_winter.png" alt="Скриня з прикрасою"', false)
+                ->assertSee('src="/assets/stars/ui/chest_winter.png" alt="'.e($result['label']).'"', false)
+                ->assertDontSee('<strong>Скриня з прикрасою</strong>', false);
+        }
+        $this->assertSame($run, cache()->get($key));
+        $this->assertEquals($result, json_decode($this->class->rows('spins')->sole()->result_json, true));
+        $this->assertSame(1, $this->class->rows('inventory')->count());
+    }
+
     public function test_inventory_eligibility_and_empty_pool(): void
     {
         $items = $this->class->rows('items')->where('channel', 'wheel')->whereNull('base_price')->pluck('id')->all();
@@ -375,6 +571,7 @@ final class StarsWheelTest extends TestCase
             $this->admin('skip', $this->current())->assertOk();
         }
         $this->assertSame(3, $this->class->rows('inventory')->where('student_id', $first)->distinct()->count('item_id'));
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Бракує призів · 1');
         $this->admin('prizes', ['kind' => 'chest', 'quantity' => 2, 'expected' => 2, 'items' => [$items[0]], 'reason' => 'test'])->assertConflict();
         $fourth = $this->current();
         $this->admin('spin', $fourth)->assertConflict()->assertJsonPath('code', 'wheel_empty');

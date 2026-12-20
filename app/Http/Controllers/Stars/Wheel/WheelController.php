@@ -35,10 +35,11 @@ final class WheelController
         if ($id && ! $settings) {
             $tickets = $class->rows('tickets')->where('event_id', $id)->orderBy('draw_order')->orderBy('id')->get()->keyBy('id');
             $spins = $class->rows('spins')->where('event_id', $id)->get()->keyBy('ticket_id');
-            $data += compact('tickets', 'spins') + [
+            $stock = $this->adapter->stock($class, $id)->keyBy(fn ($p) => $p->stock_key ?? $p->prize_key);
+            $data += compact('tickets', 'spins', 'stock') + [
                 'names' => $class->rows('students')->pluck('public_alias', 'id'),
                 'preview' => $this->wheel->preview($class, $id),
-                'stock' => $this->adapter->stock($class, $id)->keyBy('prize_key'),
+                'capacity' => $this->adapter->capacity($class, $id, $stock, $tickets),
                 'products' => Product::catalog($class)->get(),
                 'series' => $this->adapter->series($class, $id)->get(),
                 'selected' => $class->rows('chest_items')->where('event_id', $id)->pluck('item_id'),

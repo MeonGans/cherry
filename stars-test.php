@@ -11,7 +11,7 @@ if (($argv[1] ?? '') === 'secrets') {
     exit(0);
 }
 if (! in_array($argv[1] ?? '', [
-    'migrate', 'migrate:status', 'stars:catalog', 'stars:design', 'stars:status', 'stars:probe', 'stars:telegram:status',
+    'migrate', 'migrate:status', 'stars:catalog', 'stars:design', 'stars:wheel-prizes', 'stars:status', 'stars:probe', 'stars:telegram:status',
     'stars:telegram:webhook', 'queue:work', 'schedule:run', 'schedule:list', 'route:list', 'stars:lab-check', 'stars:lab-id',
 ], true) || preg_grep('/^--(env|database|path|schema-path|realpath)(=|$)/', $argv) && $argv[1] !== 'route:list') {
     exit(1);

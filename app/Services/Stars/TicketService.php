@@ -98,12 +98,12 @@ final class TicketService
             $result = $spin ? json_decode($spin->result_json, true) : [];
             $image = $spin?->item_id ? $art->get($spin->item_id) : $images->get($products->get($spin?->prize_id));
             $tickets[] = ['event' => $events[$ticket->event_id]->name, 'event_id' => $ticket->event_id, 'number' => $ticket->ticket_no,
-                'kind' => $result['kind'] ?? null, 'asset' => Artwork::url($image), 'refund' => $refunds->get($ticket->refund_id),
+                'kind' => $result['kind'] ?? null, 'asset' => $result['thumbnail'] ?? Artwork::url($image), 'refund' => $refunds->get($ticket->refund_id),
                 'purchase_id' => $ticket->transaction_id, 'refund_id' => $ticket->refund_id, 'reward_id' => $spin?->transaction_id,
                 'status' => in_array($ticket->status, ['current', 'next']) ? 'issued' : $ticket->status,
                 'price' => $ticket->paid_price, 'date' => $ticket->purchased_at.'Z',
                 'spin_id' => $spin?->id, 'prize' => $result['label'] ?? null,
-                'claimed' => (bool) $spin?->claimed_at];
+                'claimed' => (bool) $spin?->claimed_at] + array_intersect_key($result, ['unit' => true, 'short_name' => true]);
         }
 
         return compact('offer', 'tickets', 'pending');

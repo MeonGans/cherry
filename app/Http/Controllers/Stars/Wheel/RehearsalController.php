@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Stars\Wheel;
 
 use App\Services\FortuneReel;
 use App\Services\Stars\ClassAccess;
+use App\Services\Stars\WheelAdapter;
 use App\Services\Stars\WheelRehearsal;
 use Illuminate\Http\Request;
 
@@ -39,9 +40,14 @@ final class RehearsalController
             $run = null;
         }
 
+        $result = ($run['phase'] ?? null) === 'spin' ? $run['result'] : null;
+        if ($result) {
+            $result['sectors'] = WheelAdapter::projectorSectors($result['sectors']);
+        }
+
         return [
             'rehearsal' => true, 'current' => $run['ticket'] ?? null, 'next' => null,
-            'finished' => ! $run, 'result' => ($run['phase'] ?? null) === 'spin' ? $run['result'] : null,
+            'finished' => ! $run, 'result' => $result,
         ];
     }
 

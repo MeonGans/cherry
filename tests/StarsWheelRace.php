@@ -121,10 +121,10 @@ function raceWheel(array $input, ?CarbonImmutable $deadline = null): array
     }
 }
 
-foreach ([30, 47, 31, 35] as $price) {
+foreach ([30, 32, 47, 31, 35] as $price) {
     $late = $price === 31;
     $time = match ($price) {
-        30 => '2026-12-21 13:59:59 UTC',
+        30, 32 => '2026-12-21 13:59:59 UTC',
         47 => '2027-05-18 08:29:59 UTC',
         35 => '2026-12-21 10:00:00 UTC',
         default => null,
@@ -184,9 +184,14 @@ foreach ([30, 47, 31, 35] as $price) {
 
         continue;
     }
-    if ($price === 30 || $price === 47) {
+    if (in_array($price, [30, 32, 47], true)) {
         Carbon::setTestNow($close);
-        app(WheelAdapter::class)->save(wheelRequest(['kind' => 'stars', 'stars_amount' => 50, 'quantity' => 1]), $event);
+        if ($price === 32) {
+            $product = $class->rows('products')->insertGetId($fields + ['name' => 'Lion Mini', 'quantity' => 1, 'value' => 0]);
+            app(WheelAdapter::class)->save(wheelRequest(['kind' => 'physical', 'product_id' => $product, 'quantity' => 1]), $event);
+        } else {
+            app(WheelAdapter::class)->save(wheelRequest(['kind' => 'stars', 'stars_amount' => 50, 'quantity' => 1]), $event);
+        }
         app(WheelService::class)->command(wheelRequest([]), $event, 'start');
         $ticket = $class->rows('tickets')->value('id');
         if ($price === 47) {
@@ -207,6 +212,14 @@ foreach ([30, 47, 31, 35] as $price) {
             continue;
         }
         $spins = raceWheel([$bot, $close->toIso8601String(), 'spin', $event, ['ticket_id' => $ticket], null]);
+        if ($price === 32) {
+            checkWheel($spins[0] === $spins[1] && $spins[0] === 'spin/'.$class->rows('spins')->sole()->id
+                && $class->rows('products')->value('quantity') === 0 && $class->rows('product_allocations')->value('quantity') === 0
+                && $class->rows('tickets')->value('status') === 'used', 'Duplicate physical prize');
+            echo "PASS last physical unit, two InnoDB waiters, one spin, product and allocation 0\n";
+
+            continue;
+        }
         checkWheel($spins[0] === $spins[1] && $spins[0] === 'spin/'.$class->rows('spins')->sole()->id
             && $class->rows('wheel_prizes')->value('remaining_qty') === 0 && $class->rows('students')->value('balance') === 50
             && $class->rows('transactions')->where('kind', 'wheel_stars')->count() === 1, 'Duplicate spin or overdrawn stock');

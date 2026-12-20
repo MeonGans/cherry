@@ -6,7 +6,13 @@ function starsWallet({el,add,set,button,state,params,api,submit,confirmAction,lo
     const marks = list => list.map(n => n ?? '–').join(' → ') || 'порожньо';
     const labels = {issued:'Оформлено',skipped:'Пропущено',voided:'Скасовано',refunded:'Повернено',used:'Використано'};
     const status = t => t.prize ? (t.claimed ? 'Вручено' : 'Очікує вручення') : labels[t.status];
-    const title = t => '№' + t.number + ' · ' + (t.prize ? t.prize + ' · ' : '') + status(t);
+    const title = t => '№' + t.number + ' · ' + (t.prize ? (t.short_name || t.prize) + ' · ' : '') + status(t);
+
+    function gift(parent, src, name) {
+        const icon = add(parent,'span','','ticket-gift');
+        const img = starsArt.image(icon,src,'',() => { icon.textContent = '🎁'; });
+        if (img) img.alt = name;
+    }
 
     async function history(id) {
         const seq = ++request;
@@ -125,6 +131,8 @@ function starsWallet({el,add,set,button,state,params,api,submit,confirmAction,lo
         if (rehearsal) {
             const demo = add(box,'div','','card');
             add(demo,'strong','РЕПЕТИЦІЯ · Тестовий квиток №' + rehearsal.number);
+            if (rehearsal.thumbnail) gift(demo,rehearsal.thumbnail,rehearsal.label);
+            if (rehearsal.unit) add(demo,'small',rehearsal.unit);
             add(demo,'p',rehearsal.label ? 'Тестовий виграш · ' + rehearsal.label + (rehearsal.claimed ? ' · Видачу підтверджено' : '') : 'Очікуємо результат');
             add(demo,'small','Справжні квитки, баланс і призи не змінюються.');
         }
@@ -149,10 +157,17 @@ function starsWallet({el,add,set,button,state,params,api,submit,confirmAction,lo
             last = t.event_id;
             const detail = add(box,'details');
             detail.dataset.key = t.event_id + '/' + t.number;
-            add(detail,'summary',title(t));
+            const physical = t.kind === 'physical' && t.prize;
+            if (physical) {
+                const summary = add(detail,'summary','','ticket-win');
+                gift(summary,t.asset,t.prize);
+                const info = add(summary,'span',title(t));
+                if (!t.claimed) add(info,'small','Забери приз у вчителя');
+                add(detail,'p',t.prize + (t.unit ? ' · ' + t.unit : ''));
+            } else add(detail,'summary',title(t));
             add(detail,'p',date(t.date) + ' · ' + t.price + ' ★');
-            if (t.asset) starsArt.image(detail,t.asset,'prize-image');
-            if (t.prize) add(detail,'p',t.kind === 'physical' ? t.claimed ? 'Приз вручено.' : 'Звернися до вчителя на заході.' :
+            if (!physical && t.asset) starsArt.image(detail,t.asset,'prize-image');
+            if (!physical && t.prize) add(detail,'p',
                 t.kind === 'chest' ? 'Предмет уже у твоїй колекції.' : 'Зірки вже на балансі.');
             if (t.refund != null) add(detail,'p','Повернено ' + t.refund + ' ★');
             detail.open = opened.includes(detail.dataset.key);

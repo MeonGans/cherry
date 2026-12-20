@@ -810,6 +810,9 @@
                                 <img src="{{ $prize['image_url'] }}" alt="{{ $prize['name'] }}">
                             @endif
                             <h2>{{ $prize['name'] }}</h2>
+                            @isset($screen['result']['unit'])
+                                <span class="stars-unit">{{ $screen['result']['unit'] }}</span>
+                            @endisset
                             @unless(isset($screen))
                             <small>Залишок до списання: {{ $prize['quantity'] }}</small>
                             @endunless

@@ -22,7 +22,13 @@
     @else
         <h3>{{ $students[$run['student']] ?? 'Учасник недоступний' }} · №{{ $run['ticket']['number'] }}</h3>
         <a class="btn btn-outline-primary" target="_blank" rel="noopener" href="{{ route('stars.rehearsal.screen',$row->id) }}">Відкрити проєктор репетиції ↗</a>
-        @if($run['result'])<p>Тестовий виграш · <strong>{{ $run['result']['label'] }}</strong></p>@endif
+        @if($run['result'])
+            <p>
+                @isset($run['result']['thumbnail'])<img width="64" height="64" src="{{ $run['result']['thumbnail'] }}" alt="">@endisset
+                Тестовий виграш · <strong>{{ $run['result']['label'] }}</strong>
+                @isset($run['result']['unit']) · {{ $run['result']['unit'] }} @endisset
+            </p>
+        @endif
         @if($run['phase'] === 'spin')<p>Дочекайтеся завершення анімації на проєкторі. Після підтвердження учень зможе побачити результат.</p>@endif
         @if($run['phase'] === 'claim')<p>Тестову видачу підтверджено.</p>@endif
         @php

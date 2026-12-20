@@ -21,7 +21,7 @@
                     <tr>
                         <td>
                             <details>
-                                <summary><img src="{{ $product->image_url }}" alt=""> {{ $product->name }} · Редагувати</summary>
+                                <summary><img src="{{ $product->thumbnail_url }}" alt=""> {{ $product->name }} · Редагувати</summary>
                                 @include('stars.admin.product-form')
                             </details>
                         </td>

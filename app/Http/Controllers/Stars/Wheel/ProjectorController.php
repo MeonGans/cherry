@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Stars\Wheel;
 
 use App\Services\FortuneReel;
 use App\Services\Stars\ClassAccess;
+use App\Services\Stars\WheelAdapter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +25,7 @@ final class ProjectorController
             if ($spin) {
                 $saved = json_decode($spin->result_json, true, flags: JSON_THROW_ON_ERROR);
                 $result = ['label' => $saved['label'], 'target' => $saved['target'],
-                    'sectors' => array_map(fn ($s) => ['name' => $s['name'], 'image_url' => $s['image_url']], $saved['sectors'])];
+                    'sectors' => WheelAdapter::projectorSectors($saved['sectors'])] + array_intersect_key($saved, ['unit' => true]);
             }
 
             return [

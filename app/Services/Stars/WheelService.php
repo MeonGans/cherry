@@ -180,9 +180,10 @@ final class WheelService
             if (! $row->claimed_at) {
                 $now = StarsClock::now();
                 $class->rows('spins')->where('id', $spin)->update(['claimed_at' => $now, 'claim_action_id' => $action, 'updated_at' => $now]);
+                $result = json_decode($row->result_json, true, flags: JSON_THROW_ON_ERROR);
                 $this->notice($class, $row->student_id, $action, 'wheel_claim', $spin, [
                     'spin_id' => $spin, 'event_id' => $row->event_id, 'ticket_id' => $row->ticket_id,
-                    'label' => json_decode($row->result_json, true)['label'],
+                    'label' => $result['label'].(isset($result['unit']) ? ' · '.$result['unit'] : ''),
                 ]);
             }
 

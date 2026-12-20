@@ -47,7 +47,13 @@
     </div>
 </section>
 <section class="panel space-y-3">
-    <h2 id="prizes" class="text-lg font-semibold">Призи · доступно квитків {{ $tickets->whereIn('status',['issued','current','next'])->count() }} · пропущено {{ $tickets->where('status','skipped')->count() }}</h2>
+    <h2 id="prizes" class="text-lg font-semibold">Призи · доступно квитків {{ $capacity['tickets'] }} · пропущено {{ $tickets->where('status','skipped')->count() }}</h2>
+    @unless($finished)
+        <p>Доступно виграшів з урахуванням комплектів учнів · {{ $capacity['prizes'] }}</p>
+        @if($capacity['tickets'] > $capacity['prizes'])
+            <strong role="alert" class="text-danger">Бракує призів · {{ $capacity['tickets'] - $capacity['prizes'] }}</strong>
+        @endif
+    @endunless
     <p>Для фізичного призу виберіть товар із <a href="{{ route('stars.products', ['event'=>$id]) }}">каталогу Stars</a>. Після завершення заходу невикористані одиниці знову доступні.</p>
     @unless($finished)
         <form class="flex flex-wrap items-end gap-3" method="post" action="{{ route('stars.prizes',$id) }}">
@@ -70,7 +76,10 @@
     <x-product-table>
             @foreach($units as $key=>$p)
                 <tr data-empty-row>
-                    <td>@if(!empty($p->image))<img class="h-12 w-12 rounded object-cover" src="{{ $p->image }}" alt="">@endif {{ $p->label }}</td>
+                    <td>
+                        @if(!empty($p->image))<img class="h-12 w-12 rounded object-contain" src="{{ $p->thumbnail ?? $p->image }}" alt="">@endif
+                        {{ $p->label }} @isset($p->unit) · {{ $p->unit }} @endisset
+                    </td>
                     <td>{{ $p->initial_qty ?? 0 }}</td><td>{{ $p->quantity ?? 0 }}</td>
                     <td>
                     @unless($finished)
@@ -116,7 +125,11 @@
                 <td>{{ $describe($ticket) }}</td>
                 <td>{{ $ticket->paid_price }} ⭐</td>
                 <td>{{ ['issued'=>'Оформлено','current'=>'Зараз','next'=>'Далі','skipped'=>'Пропущено','used'=>'Використано','voided'=>'Скасовано','refunded'=>'Повернено'][$ticket->status] }}</td>
-                <td>{{ $spin ? json_decode($spin->result_json,true)['label'] : '—' }}</td>
+                <td>
+                    @php($won = $spin ? json_decode($spin->result_json,true) : [])
+                    @isset($won['thumbnail'])<img class="h-12 w-12 rounded object-contain" src="{{ $won['thumbnail'] }}" alt="">@endisset
+                    {{ $won['label'] ?? '—' }} @isset($won['unit']) · {{ $won['unit'] }} @endisset
+                </td>
                 <td>
                     @if($spin?->claimed_at) Вручено
                     @elseif($spin?->shown_at)

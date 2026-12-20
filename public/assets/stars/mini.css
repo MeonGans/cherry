@@ -265,6 +265,10 @@ main:has(#games:not([hidden]) #field:not([hidden]) #glade:not([hidden])) #balanc
 .stepper input::-webkit-inner-spin-button {appearance:none}
 .ticket-card .primary {width:100%}
 .prize-image {width:100%; height:110px; object-fit:contain}
+.orbit .ticket-win {display:flex; align-items:center; gap:12px; overflow-wrap:anywhere}
+.ticket-win small {display:block; margin-top:4px}
+.ticket-gift {display:grid; flex:none; place-items:center; width:60px; height:60px; border-radius:14px; background:#ffffff12; font-size:1.7rem}
+.ticket-gift img {width:100%; height:100%; object-fit:contain; border-radius:inherit}
 #journal .row {margin:12px 0}
 #journal select {font-size:.85rem}
 @media(max-width:370px) {

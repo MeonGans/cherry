@@ -272,7 +272,8 @@ final class StarsLabTest extends TestCase
         $class = ClassAccess::current();
         $this->assertSame(30, $class->activeStudents()->count());
         $this->get(self::ROOT.'app')->assertOk()->assertSee('/stars-test/mini/')->assertDontSee("fetch('/stars/mini/")
-            ->assertSee('mini.css?v='.Release::VERSION)->assertSee('mini.js?v='.Release::VERSION);
+            ->assertSee('mini.css?v='.Release::VERSION)->assertSee('mini.js?v='.Release::VERSION)
+            ->assertSee('wallet.js?v='.Release::VERSION);
         $lab = $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Стів')->assertSee('Тестові інструменти')
             ->assertSee(Release::LABEL)->assertSee('admin.css?v='.Release::VERSION)
             ->assertSee('href="/stars/admin"', false);

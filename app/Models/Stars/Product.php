@@ -25,4 +25,10 @@ final class Product extends Model
     {
         return asset($this->image_path ?: 'assets/images/file-preview.svg');
     }
+
+    public function getThumbnailUrlAttribute(): string
+    {
+        return str_starts_with((string) $this->image_path, 'assets/stars/wheel-prizes/')
+            ? asset(str_replace('/images/', '/thumbs/', $this->image_path)) : $this->image_url;
+    }
 }

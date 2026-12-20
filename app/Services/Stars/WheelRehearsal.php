@@ -69,9 +69,11 @@ final class WheelRehearsal
             return [];
         }
 
+        $result = in_array($run['phase'], ['shown', 'claim'], true) ? $run['result'] : [];
+
         return ['rehearsal' => [
             'number' => $run['ticket']['number'], 'claimed' => $run['phase'] === 'claim',
-            'label' => in_array($run['phase'], ['shown', 'claim'], true) ? $run['result']['label'] : null,
-        ]];
+            'label' => $result['label'] ?? null,
+        ] + array_intersect_key($result, ['unit' => true, 'thumbnail' => true])];
     }
 }

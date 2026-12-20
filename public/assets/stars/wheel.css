@@ -140,6 +140,9 @@
 .fortune2-prize img { width: min(100%, 32vh); border-radius: 16px }
 .fortune2-prize h2 { font-size: clamp(22px, min(6vw, 5vh), 64px); color: var(--gold); margin: 0; overflow-wrap: anywhere }
 .fortune2-prize h2:nth-child(2) { font-size: clamp(30px, min(9vw, 7vh), 88px) }
+.fortune2-prize:has(.stars-unit) { gap: 1.2vh; padding-block: 2vh }
+.fortune2-prize:has(.stars-unit) h2 { font-size: min(5.6vw, 4.3vh, 54px); line-height: 1.1 }
+.stars-unit { font-size: min(4.8vw, 3.5vh, 42px); font-weight: 650; color: #fff }
 .fortune2.is-revealed .fortune2-prize { animation-duration: .45s; animation-delay: .39s }
 @media (max-height: 520px) {
     .fortune2-status-zone { padding-top: 2vh }

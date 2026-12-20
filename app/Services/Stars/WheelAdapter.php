@@ -11,7 +11,10 @@ use Illuminate\Support\Facades\DB;
 
 final class WheelAdapter
 {
-    public function __construct(private FortuneReel $reel)
+    private const CHEST_LABEL = 'Скриня з прикрасою';
+    private const CHEST_IMAGE = '/assets/stars/ui/chest_winter.png';
+
+    public function __construct(private FortuneReel $reel, private WheelPrizePack $pack)
     {
     }
 
@@ -53,14 +56,46 @@ final class WheelAdapter
             $prize->image = null;
             if ($prize->kind === 'physical') {
                 $allocation = $stock->get($prize->id) ?? abort(409);
-                abort_unless((string) $allocation->product_id === $prize->native_prize_key && $prize->prize_key === 'physical/'.$allocation->product_id, 409);
+                abort_unless((string) $allocation->product_id === $prize->native_prize_key, 409);
                 $product = $products->get($allocation->product_id) ?? abort(409);
                 $prize->quantity = $allocation->quantity;
                 $prize->image = $product->image_url;
+                $prize->stock_key = 'physical/'.$allocation->product_id;
+                if (str_starts_with($prize->prize_key, WheelPrizePack::PREFIX)) {
+                    $key = substr($prize->prize_key, strlen(WheelPrizePack::PREFIX));
+                    $item = $this->pack->items()[$key] ?? abort(409);
+                    $prize->image = $item['image_url'];
+                    $prize->thumbnail = $item['thumbnail_url'];
+                    $prize->short_name = $prize->label === $item['name'] ? $item['short_name'] : $prize->label;
+                    $prize->unit = $item['unit'];
+                } else {
+                    abort_unless($prize->prize_key === $prize->stock_key, 409);
+                }
             }
         }
 
         return $prizes;
+    }
+
+    public function capacity(SchoolClass $class, int $event, Collection $stock, Collection $tickets): array
+    {
+        $waiting = $tickets->whereIn('status', ['issued', 'current', 'next']);
+        $enabled = $stock->where('is_enabled', 1);
+        $count = $enabled->where('kind', '!=', 'chest')->sum('quantity');
+        $chests = $enabled->where('kind', 'chest')->sum('quantity');
+        if ($chests && $waiting->isNotEmpty()) {
+            $items = $this->series($class, $event)->whereIn('id', $class->rows('chest_items')
+                ->where('event_id', $event)->select('item_id'))->pluck('id');
+            $students = $waiting->countBy('student_id');
+            $owned = $class->rows('inventory')->whereNull('revoked_at')->whereIn('student_id', $students->keys())
+                ->whereIn('item_id', $items)->select('student_id', 'item_id')
+                ->union($class->rows('spins')->whereIn('student_id', $students->keys())
+                    ->whereIn('item_id', $items)->select('student_id', 'item_id'))->get()->countBy('student_id');
+            $slots = $students->map(fn ($n, $id) => min($n, $items->count() - $owned->get($id, 0)))->sum();
+            $count += min($slots, $chests);
+        }
+
+        return ['prizes' => $count, 'tickets' => $waiting->count()];
     }
 
     public function save(Request $request, int $event): array
@@ -84,7 +119,7 @@ final class WheelAdapter
                 'stars' => 'stars/'.(int) $data['stars_amount'],
                 'chest' => 'chest',
             };
-            $prize = $this->stock($class, $event, true)->firstWhere('prize_key', $key);
+            $prize = $this->stock($class, $event, true)->first(fn ($p) => ($p->stock_key ?? $p->prize_key) === $key);
             $live = $row->status === 'live';
             abort_if($live && trim($data['reason'] ?? '') === '', 422);
             abort_if($prize && (! isset($data['expected']) || (int) $data['expected'] !== $prize->quantity), 409);
@@ -96,10 +131,10 @@ final class WheelAdapter
                 $native = (string) $product->id;
                 $label = $prize->label ?? mb_substr($product->name, 0, 160);
             } else {
-                $label = $kind === 'stars' ? $data['stars_amount'].' ⭐' : 'Скриня з прикрасою';
+                $label = $kind === 'stars' ? $data['stars_amount'].' ⭐' : self::CHEST_LABEL;
             }
             $fields = ['remaining_qty' => $native ? null : $qty, 'updated_at' => StarsClock::now()];
-            if (! $live || ! $prize) {
+            if (! $prize || (! $live && ! isset($prize->unit))) {
                 $fields['initial_qty'] = $qty;
             }
             if ($prize) {
@@ -136,6 +171,19 @@ final class WheelAdapter
         });
     }
 
+    public static function projectorSectors(array $sectors): array
+    {
+        return array_map(static function (array $sector) {
+            // Older snapshots stored no sector kind and no image for a chest.
+            $image = $sector['image_url'] ?? null;
+            if (! $image && $sector['name'] === self::CHEST_LABEL) {
+                $image = self::CHEST_IMAGE;
+            }
+
+            return ['name' => $sector['name'], 'image_url' => $image];
+        }, $sectors);
+    }
+
     public function rehearse(SchoolClass $class, int $event, int $student): array
     {
         return $this->draw($class, $event, $student, false)[2];
@@ -155,11 +203,13 @@ final class WheelAdapter
         $item = $winner->kind === 'chest' ? $items[random_int(0, $items->count() - 1)] : null;
         $sectors = $this->reel->buildReelItems($pool, $winners)->map(fn ($p) => [
             'name' => $p->label,
-            'image_url' => $p->kind === 'chest' ? '/assets/stars/ui/chest_winter.png' : $p->image,
+            'image_url' => $p->kind === 'chest' ? self::CHEST_IMAGE : $p->image,
         ])->all();
 
         return [$winner, $item, ['version' => 1, 'kind' => $winner->kind, 'label' => $item?->name ?? $winner->label,
-            'target' => FortuneReel::TARGET_START_INDEX, 'sectors' => $sectors]];
+            'target' => FortuneReel::TARGET_START_INDEX, 'sectors' => $sectors] + (isset($winner->unit) ? [
+                'unit' => $winner->unit, 'thumbnail' => $winner->thumbnail, 'short_name' => $winner->short_name,
+            ] : [])];
     }
 
     public function reserve(SchoolClass $class, int $event, int $student): array

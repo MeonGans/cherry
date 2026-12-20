@@ -1,0 +1,127 @@
+{
+  "version": "1.0",
+  "event_date": "2026-12-21",
+  "timezone": "Europe/Kyiv",
+  "class_label": "7-Г",
+  "category": "physical",
+  "total_initial_stock": 74,
+  "items": [
+    {
+      "key": "raffaello",
+      "name": "Raffaello",
+      "short_name": "Raffaello",
+      "unit": "1 коробка",
+      "initial_stock": 2,
+      "image": "images/prize_01_raffaello.webp",
+      "thumbnail": "thumbs/prize_01_raffaello.webp"
+    },
+    {
+      "key": "candy_cane",
+      "name": "Карамельна тростинка",
+      "short_name": "Тростинка",
+      "unit": "1 льодяник",
+      "initial_stock": 8,
+      "image": "images/prize_02_candy_cane.webp",
+      "thumbnail": "thumbs/prize_02_candy_cane.webp"
+    },
+    {
+      "key": "roshen_white",
+      "name": "Roshen · Білий пористий шоколад",
+      "short_name": "Білий шоколад",
+      "unit": "1 плитка",
+      "initial_stock": 2,
+      "image": "images/prize_03_roshen_white.webp",
+      "thumbnail": "thumbs/prize_03_roshen_white.webp"
+    },
+    {
+      "key": "lacmi_peanut",
+      "name": "Roshen Lacmi · Арахіс і карамель",
+      "short_name": "Lacmi з арахісом",
+      "unit": "1 плитка",
+      "initial_stock": 2,
+      "image": "images/prize_04_lacmi_peanut.webp",
+      "thumbnail": "thumbs/prize_04_lacmi_peanut.webp"
+    },
+    {
+      "key": "milka_mmmax",
+      "name": "Milka MMMAX · Імбирний пряник",
+      "short_name": "Milka MMMAX",
+      "unit": "1 плитка",
+      "initial_stock": 2,
+      "image": "images/prize_05_milka_mmmax.webp",
+      "thumbnail": "thumbs/prize_05_milka_mmmax.webp"
+    },
+    {
+      "key": "kinder_maxi",
+      "name": "Kinder Surprise Maxi",
+      "short_name": "Kinder Maxi",
+      "unit": "1 яйце",
+      "initial_stock": 2,
+      "image": "images/prize_06_kinder_maxi.webp",
+      "thumbnail": "thumbs/prize_06_kinder_maxi.webp"
+    },
+    {
+      "key": "lion_mini",
+      "name": "Lion Mini",
+      "short_name": "Lion Mini",
+      "unit": "1 мінібатончик",
+      "initial_stock": 16,
+      "image": "images/prize_07_lion_mini.webp",
+      "thumbnail": "thumbs/prize_07_lion_mini.webp"
+    },
+    {
+      "key": "chupa_chups_xl",
+      "name": "Chupa Chups XL",
+      "short_name": "Chupa Chups XL",
+      "unit": "1 льодяник",
+      "initial_stock": 20,
+      "image": "images/prize_08_chupa_chups_xl.webp",
+      "thumbnail": "thumbs/prize_08_chupa_chups_xl.webp"
+    },
+    {
+      "key": "nesquik_milky",
+      "name": "Вафля Nesquik Milky",
+      "short_name": "Вафля Nesquik",
+      "unit": "1 вафля",
+      "initial_stock": 5,
+      "image": "images/prize_09_nesquik_milky.webp",
+      "thumbnail": "thumbs/prize_09_nesquik_milky.webp"
+    },
+    {
+      "key": "gummy_4d_1kg",
+      "name": "4D Gummy · Желейки, 1 кг",
+      "short_name": "4D Gummy · 1 кг",
+      "unit": "1 пакет (1 кг)",
+      "initial_stock": 2,
+      "image": "images/prize_10_gummy_4d_1kg.webp",
+      "thumbnail": "thumbs/prize_10_gummy_4d_1kg.webp"
+    },
+    {
+      "key": "gummi_worms",
+      "name": "Boomi Gummi · Желейні черв’ячки",
+      "short_name": "Желейні черв’ячки",
+      "unit": "1 пакет",
+      "initial_stock": 5,
+      "image": "images/prize_11_gummi_worms.webp",
+      "thumbnail": "thumbs/prize_11_gummi_worms.webp"
+    },
+    {
+      "key": "gummi_cola",
+      "name": "Boomi Gummi · Кисла кола",
+      "short_name": "Желейна кола",
+      "unit": "1 пакет",
+      "initial_stock": 5,
+      "image": "images/prize_12_gummi_cola.webp",
+      "thumbnail": "thumbs/prize_12_gummi_cola.webp"
+    },
+    {
+      "key": "harry_potter",
+      "name": "Шоколадка Harry Potter",
+      "short_name": "Harry Potter",
+      "unit": "1 плитка",
+      "initial_stock": 3,
+      "image": "images/prize_13_harry_potter.webp",
+      "thumbnail": "thumbs/prize_13_harry_potter.webp"
+    }
+  ]
+}
