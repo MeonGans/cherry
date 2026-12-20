@@ -4,9 +4,11 @@ namespace App\Services\Stars;
 
 final class Release
 {
-    public const BOT = '2.0.1';
+    public const VERSION = '2.0.2';
 
-    public const ADMIN = '2.0.1';
+    public const BOT = self::VERSION;
+
+    public const ADMIN = self::VERSION;
 
     public const LABEL = 'Бот '.self::BOT.' · Адмінка '.self::ADMIN;
 }

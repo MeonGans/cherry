@@ -10,7 +10,29 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         return b;
     });
     const lock = value => dots.forEach(b => b.disabled = value);
-    const wait = ms => new Promise(resolve => setTimeout(resolve,ms));
+    const flashMs = 350, stepMs = 620;
+    // Pause only the sequence display while the student reads the earning rules.
+    let pauseStep;
+    function wait(ms) {
+        const turn = generation;
+        return new Promise(resolve => {
+            function resume() {
+                const started = performance.now();
+                const timer = setTimeout(() => {
+                    if (turn === generation) pauseStep = null;
+                    resolve();
+                },ms);
+                pauseStep = dialog => {
+                    clearTimeout(timer);
+                    ms = Math.max(0,ms - (performance.now() - started));
+                    dialog.addEventListener('close',() => {
+                        if (turn === generation) resume(); else resolve();
+                    },{once:true});
+                };
+            }
+            resume();
+        });
+    }
     const levels = length => Math.max(0,length - 2);
     const record = length => levels(length) ? levels(length) + ' рівень' : 'Ще немає';
     function goal() {
@@ -45,11 +67,11 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         completed = 0;
         update();
     }
-    function flash(n) {
+    function flash(n, preview = false) {
         const dot = dots[n-1];
         dot.classList.add('lit');
         clearTimeout(dot.timer);
-        dot.timer = setTimeout(() => dot.classList.remove('lit'),350);
+        if (!preview) dot.timer = setTimeout(() => dot.classList.remove('lit'),flashMs);
         if (audio && state.sound) {
             try {
                 const note = audio.createOscillator(), volume = audio.createGain();
@@ -70,6 +92,7 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
     }
     function stop(showResult = false) {
         generation++;
+        pauseStep = null;
         lock(true);
         clearLights();
         game = null;
@@ -104,8 +127,11 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         await wait(650);
         for (const n of next.sequence) {
             if (generation !== turn) return;
-            flash(n);
-            await wait(620);
+            flash(n,true);
+            await wait(flashMs);
+            if (generation !== turn) return;
+            dots[n-1].classList.remove('lit');
+            await wait(stepMs - flashMs);
         }
         if (generation !== turn) return;
         set('signal','Твоя черга');
@@ -149,5 +175,6 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         submit('fireflies',{},result => { message(''); show(result); });
     };
     el('exit').onclick = () => leave();
-    return {record,goal,update,library,startScreen,stop,leave,playing:() => !!game};
+    return {record,goal,update,library,startScreen,stop,leave,playing:() => !!game,
+        pausePreview:dialog => pauseStep?.(dialog)};
 }

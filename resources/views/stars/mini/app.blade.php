@@ -9,7 +9,7 @@
     @else
         <script src="https://telegram.org/js/telegram-web-app.js"></script>
     @endif
-    <link rel="stylesheet" href="/assets/stars/mini.css?v=14.2">
+    <link rel="stylesheet" href="/assets/stars/mini.css?v={{ \App\Services\Stars\Release::VERSION }}">
 </head>
 <body class="orbit" data-api="/{{ config('stars.lab') ? 'stars-test' : 'stars' }}/mini/">
 @if(config('stars.lab'))<strong class="lab-mark">TEST · Тестовий клас</strong>@endif
@@ -18,7 +18,7 @@
     <header>
         <b class="logo"><span>✦</span> Stars</b>
         <button id="classLink">Мій клас · <span id="title"></span></button>
-        <strong id="balance" aria-label="Баланс"></strong>
+        <button id="balance" type="button" aria-haspopup="dialog" aria-controls="earnings"></button>
         <button id="gear" aria-label="Налаштування">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 2-.8 2.5-2 .9-2.6-.9-2 3.6 1.9 2V14l-1.9 2 2 3.5 2.6-.9 2 .9L10 22h4l.8-2.5 2-.9 2.6.9 2-3.5-1.9-2v-3.9l1.9-2-2-3.6-2.6.9-2-.9L14 2z"/><circle cx="12" cy="12" r="3.6"/></svg>
         </button>
@@ -115,6 +115,49 @@
         @endforeach
     </nav>
 </main>
+<dialog id="earnings" aria-labelledby="earningsTitle">
+    <h2 id="earningsTitle">Як заробити зірки?</h2>
+    <div class="earning-rules">
+        <section>
+            <h3>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q5-2 9 1 4-3 9-1v14q-5-2-9 1-4-3-9-1zM12 6v14"/></svg>
+                Тематичні оцінки
+            </h3>
+            <dl class="grade-scale">
+                @foreach(['1–3'=>1, '4–6'=>2, '7–8'=>3, '9'=>4, '10'=>6, '11'=>7, '12'=>10] as $mark=>$stars)
+                    <div><dt>{{ $mark }}</dt><dd>{{ $stars }} ★</dd></div>
+                @endforeach
+            </dl>
+        </section>
+        <section>
+            <h3>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 17 6-6 4 4 8-9m-7 0h7v7"/></svg>
+                Особистий прогрес
+            </h3>
+            <p>Перша тематична з предмета за семестр — твій контрольний результат. Нова оцінка замінює його лише після бонусу.</p>
+            <div class="progress-bonuses">
+                <span>На 2–3 бали вище <b>+2 ★</b></span>
+                <span>На 4 бали й більше <b>+4 ★</b></span>
+            </div>
+        </section>
+        <section>
+            <h3>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v6a5 5 0 0 1-10 0zM7 5H3v2q0 5 5 5m9-7h4v2q0 5-5 5m-4 2v6m-4 1h8"/></svg>
+                Серія успіхів <b>+5 ★</b>
+            </h3>
+            <p>Три тематичні поспіль на 10–12 з одного предмета. Один бонус за семестр на всі предмети.</p>
+        </section>
+        <section>
+            <h3>
+                <img src="/assets/stars/ui/game_fireflies.png" alt="">
+                Світлячки <b id="earningPoints"></b>
+            </h3>
+            <p>Пройди 5 рівнів за гру. Бонус раз на тиждень.</p>
+            <p id="earningWeek"></p>
+        </section>
+    </div>
+    <button type="button" class="primary" data-close>Зрозуміло</button>
+</dialog>
 <dialog id="settings" aria-labelledby="prefsTitle">
     <div class="row"><h2 id="prefsTitle">Налаштування</h2><button data-close aria-label="Закрити">×</button></div>
     <h3>Сповіщення</h3>
@@ -133,7 +176,7 @@
 </dialog>
 <dialog id="confirm" aria-label="Підтвердження"><div id="summary"></div><div class="row"><button id="back" data-close>Назад</button><button class="primary" id="approve"></button></div></dialog>
 @foreach(['portrait','wardrobe','wallet','fireflies','mini'] as $script)
-    <script src="/assets/stars/{{ $script }}.js?v=14.2"></script>
+    <script src="/assets/stars/{{ $script }}.js?v={{ \App\Services\Stars\Release::VERSION }}"></script>
 @endforeach
 </body>
 </html>

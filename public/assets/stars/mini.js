@@ -162,6 +162,27 @@ async function starsMini() {
     el('goPlay').onclick = () => { open('games'); game.startScreen(); };
     el('refresh').onclick = () => load().catch(failed);
 
+    const earnings = el('earnings');
+    el('balance').onclick = () => {
+        modal(earnings);
+        earnings.querySelector('.earning-rules').scrollTop = 0;
+        game.pausePreview(earnings);
+    };
+    earnings.onclick = e => {
+        if (e.target !== earnings) return;
+        const box = earnings.getBoundingClientRect();
+        if (e.clientY < box.top || e.clientX < box.left || e.clientX > box.right || e.clientY > box.bottom) {
+            earnings.close();
+        }
+    };
+    function earningWeek(g) {
+        const active = g.mode === 'active';
+        set('earningPoints', active ? '+' + (g.earned || g.limit) + ' ★' : '');
+        const promo = g.promotion ? g.promotion.name + ' ×' + g.promotion.multiplier + ' · ' : '';
+        const status = g.earned ? '✓ Бонус отримано' : 'Бонус доступний';
+        set('earningWeek', active ? promo + status : game.goal());
+    }
+
     function prefs() {
         try {
             const saved = JSON.parse(localStorage.getItem('stars.' + state.me.preferences_key));
@@ -270,7 +291,9 @@ async function starsMini() {
         document.documentElement.dataset.theme = ['day','mint'].includes(theme) ? theme : 'night';
         set('title',me.class);
         set('balance',profile.balance + ' ★');
-        el('balance').setAttribute('aria-label','Баланс ' + profile.balance + ' зірок');
+        const stars = count(profile.balance,['зірка','зірки','зірок']);
+        el('balance').setAttribute('aria-label','Баланс ' + stars + '. Як заробити зірки?');
+        earningWeek(g);
         set('hello',me.first_name || 'Мій профіль');
         el('subtitle').hidden = !me.first_name;
         set('note',!me.published ? 'Нарахування за семестр ще не опубліковано' :

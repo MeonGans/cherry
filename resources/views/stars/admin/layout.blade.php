@@ -54,12 +54,12 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $lab ? 'TEST · ' : '' }}{{ $title }} · Stars 2.0</title>
-    <link rel="stylesheet" href="{{ asset('assets/stars/admin.css') }}?v=3">
+    <link rel="stylesheet" href="{{ asset('assets/stars/admin.css') }}?v={{ \App\Services\Stars\Release::VERSION }}">
     @if(isset($design))
-        <link rel="stylesheet" href="/assets/stars/mini.css?v=14">
-        <link rel="stylesheet" href="/assets/stars/design.css?v=14">
-        <script src="/assets/stars/portrait.js?v=14" defer></script>
-        <script src="/assets/stars/design.js?v=14" defer></script>
+        <link rel="stylesheet" href="/assets/stars/mini.css?v={{ \App\Services\Stars\Release::VERSION }}">
+        <link rel="stylesheet" href="/assets/stars/design.css?v={{ \App\Services\Stars\Release::VERSION }}">
+        <script src="/assets/stars/portrait.js?v={{ \App\Services\Stars\Release::VERSION }}" defer></script>
+        <script src="/assets/stars/design.js?v={{ \App\Services\Stars\Release::VERSION }}" defer></script>
     @endif
 </head>
 <body>
