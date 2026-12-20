@@ -9,7 +9,7 @@
     @else
         <script src="https://telegram.org/js/telegram-web-app.js"></script>
     @endif
-    <link rel="stylesheet" href="/assets/stars/mini.css?v=14">
+    <link rel="stylesheet" href="/assets/stars/mini.css?v=14.1">
 </head>
 <body class="orbit" data-api="/{{ config('stars.lab') ? 'stars-test' : 'stars' }}/mini/">
 @if(config('stars.lab'))<strong class="lab-mark">TEST · Тестовий клас</strong>@endif
@@ -52,8 +52,7 @@
         <div class="row"><h2 id="heading"></h2><button id="reset">Скинути примірку</button></div>
         <div id="look" class="look"></div>
         <div id="personal">
-            <button id="preview">Як мене бачать однокласники</button>
-            <button id="members">Однокласники</button>
+            <button id="preview">Як мене бачать</button>
             <p id="lifetime"></p><div id="awards"></div>
         </div>
         <div id="cart"></div>
@@ -77,10 +76,10 @@
             <div id="intro">
                 <img src="/assets/stars/ui/game_fireflies.png" alt="">
                 <h2>Світлячки</h2><small>Запам’ятай порядок і повтори його</small>
-                <div id="stats">
-                    <div><small>Рекорд</small><strong id="record"></strong></div>
-                    <div><small>Ціль тижня</small><strong id="goal"></strong></div>
-                </div>
+            </div>
+            <div id="stats">
+                <div><small>Рекорд</small><strong id="record"></strong></div>
+                <div><small>Ціль тижня</small><strong id="goal"></strong></div>
             </div>
             <div id="limit" class="row"><div id="track"></div><strong id="prize"></strong></div>
             <div id="stage"></div><div id="signal" aria-live="polite"></div>
@@ -134,7 +133,7 @@
 </dialog>
 <dialog id="confirm" aria-label="Підтвердження"><div id="summary"></div><div class="row"><button id="back" data-close>Назад</button><button class="primary" id="approve"></button></div></dialog>
 @foreach(['portrait','wardrobe','wallet','fireflies','mini'] as $script)
-    <script src="/assets/stars/{{ $script }}.js?v=14"></script>
+    <script src="/assets/stars/{{ $script }}.js?v=14.1"></script>
 @endforeach
 </body>
 </html>

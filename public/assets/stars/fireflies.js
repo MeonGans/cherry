@@ -2,7 +2,9 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
     let game, generation = 0, turns, audio, completed = 0;
     const glade = el('glade');
     const dots = Array.from({length:9},(_,i) => {
-        const b = add(glade,'button',i + 1);
+        const b = add(glade,'button','');
+        starsArt.image(b,'/assets/stars/ui/game_fireflies.png');
+        add(b,'span',i + 1);
         b.setAttribute('aria-label','Світлячок ' + (i+1));
         b.onclick = () => tap(i+1);
         return b;
@@ -20,7 +22,7 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         const g = state.profile.game;
         set('record',record(g.record));
         set('goal',g.mode === 'active' ? g.earned ? 'Виконано ✓' : 'Пройти 5 рівнів' : 'Без нагороди');
-        set('prize',goal());
+        set('prize',g.mode === 'active' && !g.earned ? '+' + g.limit + ' ★' : goal());
         el('play').disabled = g.mode === 'paused';
         const track = el('track');
         track.replaceChildren();
@@ -64,7 +66,7 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         lock(true);
         game = null;
         glade.hidden = el('exit').hidden = true;
-        el('intro').hidden = el('play').hidden = el('classLink').hidden = el('gear').hidden = el('backGames').hidden = false;
+        el('intro').hidden = el('play').hidden = el('classLink').hidden = el('backGames').hidden = false;
         set('play','Зіграти ще');
     }
     function leave(done = library) {
@@ -86,7 +88,7 @@ function starsFireflies({el,add,set,state,submit,load,message}) {
         lock(true);
         dots.forEach(d => d.classList.remove('wrong','lit','correct'));
         glade.hidden = el('exit').hidden = false;
-        el('intro').hidden = el('play').hidden = el('classLink').hidden = el('gear').hidden = el('backGames').hidden = true;
+        el('intro').hidden = el('play').hidden = el('classLink').hidden = el('backGames').hidden = true;
         set('stage','Рівень ' + game.level);
         set('signal','Запам’ятай');
         await wait(650);

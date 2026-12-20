@@ -260,7 +260,7 @@ async function starsMini() {
         grid.scrollTop = scroll;
         origin?.focus({preventScroll:true});
     };
-    el('classLink').onclick = el('members').onclick = directory;
+    el('classLink').onclick = directory;
     el('preview').onclick = () => guest();
 
     function home() {
