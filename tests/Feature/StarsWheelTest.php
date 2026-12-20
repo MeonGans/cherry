@@ -112,6 +112,57 @@ final class StarsWheelTest extends TestCase
         $this->assertNotEmpty($this->current());
     }
 
+    public function test_queue_separates_batches_and_repairs_gaps_before_announcing_tickets(): void
+    {
+        $first = $this->student;
+        $this->grant(90);
+        $this->buy(3)->assertOk();
+        [$this->student, $this->token] = StarsWheelFixture::student($this->class, 2);
+        $this->grant(90);
+        $this->buy(3)->assertOk();
+        $this->at('16:00:00');
+        $this->mini('tickets')->assertOk();
+        $queue = fn () => $this->class->rows('tickets')->where('status', '!=', 'voided')->orderBy('draw_order')->get();
+        $closed = $queue();
+        $this->assertSame(range(1, 6), $closed->pluck('draw_order')->all());
+        $this->assertEqualsCanonicalizing(range(1, 6), $closed->pluck('ticket_no')->all());
+        foreach ($closed as $i => $ticket) {
+            if ($i) {
+                $this->assertNotSame($closed[$i - 1]->student_id, $ticket->student_id);
+            }
+        }
+
+        $void = $closed[2];
+        $this->admin("tickets/$void->id/void", ['reason' => 'mistake'])->assertOk();
+        $this->admin('start')->assertOk();
+        $other = $void->student_id === $first ? $this->student : $first;
+        $live = $queue();
+        $this->assertSame([$other, $void->student_id, $other, $void->student_id, $other], $live->pluck('student_id')->all());
+        $this->assertSame([1, 2, 4, 5, 6], $live->pluck('draw_order')->all());
+        foreach ($live as $i => $ticket) {
+            $this->assertSame($ticket->id, $this->current()['ticket_id']);
+            $this->getJson(self::ROOT."wheel/$this->event/state")->assertOk()
+                ->assertJsonPath('current.number', $ticket->ticket_no)
+                ->assertJsonPath('next.number', $live->get($i + 1)?->ticket_no);
+            $this->admin('skip', $this->current())->assertOk();
+        }
+        $this->assertSame(5, $this->class->rows('tickets')->where('status', 'skipped')->count());
+    }
+
+    public function test_only_unavoidable_consecutive_tickets_remain_when_one_student_has_a_majority(): void
+    {
+        $first = $this->student;
+        $this->grant(120);
+        $this->buy(4)->assertOk();
+        [$this->student, $this->token] = StarsWheelFixture::student($this->class, 2);
+        $this->grant(30);
+        $this->buy(1)->assertOk();
+        $this->at('16:00:00');
+        $this->admin('start')->assertOk();
+        $this->assertSame([$first, $this->student, $first, $first, $first],
+            $this->class->rows('tickets')->orderBy('draw_order')->pluck('student_id')->all());
+    }
+
     public function test_rehearsal_is_private_and_does_not_write_stars_data(): void
     {
         [, $other] = StarsWheelFixture::student($this->class, 2);
@@ -236,7 +287,9 @@ final class StarsWheelTest extends TestCase
         $this->getJson($url.'state')->assertExactJson($state);
         $this->assertSame('50 ⭐', $state['result']['sectors'][$state['result']['target']]['name']);
         $this->assertCount(77, $state['result']['sectors']);
-        $screen = $this->get($url.'screen')->assertOk()->assertSee('Alias 1')->getContent();
+        $screen = $this->get($url.'screen')->assertOk()->assertSee('Alias 1')
+            ->assertSee('--spin-duration: 5s')->assertSee('spinDurationSeconds = 5;')
+            ->assertDontSee('CherryCamp')->assertDontSee('<audio', false)->assertDontSee('playAudio')->assertDontSee('.mp3')->getContent();
         foreach (['Secret Name', 'Private 1', '9876501', 'student_id', 'ticket_id', 'full_name', 'balance', 'quantity', 'data-spin', 'data-claim', '<button', '<form', '/catch', 'Крутити', 'Забрати'] as $private) {
             $this->assertStringNotContainsString($private, $screen.json_encode($state));
         }
@@ -280,19 +333,18 @@ final class StarsWheelTest extends TestCase
         $this->admin('prizes', ['kind' => 'chest', 'quantity' => 5, 'items' => $items])->assertOk();
         $this->grant(120);
         $this->buy(4)->assertOk();
-        $first = $this->student;
         [$this->student,$this->token] = StarsWheelFixture::student($this->class, 2);
-        $this->grant(30);
-        $this->buy(1)->assertOk();
+        $this->grant(120);
+        $this->buy(4)->assertOk();
         $this->at('16:00:00');
-        $this->mini('tickets')->assertJsonCount(1, 'tickets');
-        // Force a deterministic draw order after testing the real shuffle in other cases.
-        $this->class->rows('tickets')->update(['draw_order' => DB::raw('ticket_no+100')]);
+        $this->mini('tickets')->assertJsonCount(4, 'tickets');
         $this->admin('start')->assertOk();
+        $first = $this->class->rows('tickets')->where('status', 'current')->value('student_id');
         for ($i = 0; $i < 3; $i++) {
             $ticket = $this->current();
             $this->admin('spin', $ticket)->assertOk();
             $this->admin('shown', $ticket)->assertOk();
+            $this->admin('skip', $this->current())->assertOk();
         }
         $this->assertSame(3, $this->class->rows('inventory')->where('student_id', $first)->distinct()->count('item_id'));
         $this->admin('prizes', ['kind' => 'chest', 'quantity' => 2, 'expected' => 2, 'items' => [$items[0]], 'reason' => 'test'])->assertConflict();
@@ -362,7 +414,8 @@ final class StarsWheelTest extends TestCase
         $this->assertSame(0, $product->value('quantity'));
         $this->assertSame(5, $source->refresh()->quantity);
         $this->get('/fortune')->assertOk();
-        $this->get('/fortune-2')->assertOk();
+        $this->get('/fortune-2')->assertOk()->assertSee('--spin-duration: 11.8s')->assertSee('<audio', false)
+            ->assertSee('playAudio()')->assertDontSee('wheel.css');
         $this->post('/fortune/catch', ['id_product' => $source->id])->assertRedirect();
         $this->post('/fortune-2/catch', ['product_ids' => [$source->id]])->assertRedirect();
         $this->assertSame(3, $source->refresh()->quantity);
@@ -417,6 +470,8 @@ final class StarsWheelTest extends TestCase
         foreach (['wheel', 'settings'] as $path) {
             $this->get(self::ROOT.'admin/'.$path)->assertOk()->assertSee('Обмін зірками')->assertSee('Test winter')->assertSee('2026-12-21 13:00');
         }
+        $this->get(self::ROOT."wheel/$this->event/screen")->assertOk()->assertSee('Колесо фортуни')
+            ->assertDontSee('CherryCamp')->assertDontSee('data-audio');
         $this->start(2);
         $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Пропустити')->assertSee('Завершити подію');
         $this->get(self::ROOT."wheel/$this->event/screen")->assertOk()->assertSee('Далі')->assertDontSee('<button', false);

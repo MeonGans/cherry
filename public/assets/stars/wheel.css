@@ -1,0 +1,142 @@
+/* Loaded only by the Stars projector and its rehearsal. */
+.fortune2 {
+    --gold: #ffdb80;
+    --accent: #c2afff;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: 100%;
+    height: 100dvh;
+    min-height: 0;
+    font: 1rem/1.2 system-ui, sans-serif;
+    color: #fafaff;
+    text-align: center;
+    background:
+        radial-gradient(ellipse at 50% 54%, #53377499, transparent 60%),
+        radial-gradient(ellipse at 90% 0, #30254c, transparent 54%),
+        #111329;
+}
+.fortune2::before {
+    background:
+        radial-gradient(circle at 8% 32%, #ffdb80 1px, transparent 2px) 0 0 / 241px 193px,
+        radial-gradient(circle at 54% 81%, #c2afff 1px, transparent 2px) 0 0 / 179px 133px,
+        radial-gradient(circle at 91% 15%, #fff 1px, transparent 1.5px) 0 0 / 131px 173px;
+    mask-image: radial-gradient(ellipse, transparent 15%, #000);
+    opacity: .62;
+}
+.fortune2::after {
+    inset: 50% auto auto 50%;
+    width: 82vw;
+    height: 33vw;
+    border: 1px solid #c2afff24;
+    border-radius: 50%;
+    transform: translate(-50%, -50%) rotate(-16deg);
+    background: none;
+    outline: 1px solid #c2afff18;
+    outline-offset: 5vw;
+}
+.fortune2-canvas { z-index: 8 }
+.fortune2-status-zone {
+    position: relative;
+    inset: auto;
+    transform: none;
+    justify-self: center;
+    width: 94vw;
+    padding-top: 5vh;
+    gap: 1.4vh;
+    font-size: clamp(20px, min(4vw, 6vh), 76px);
+    overflow-wrap: anywhere;
+}
+.stars-brand {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: .3em;
+    font-weight: 800;
+    font-size: clamp(18px, min(2.3vw, 4vh), 44px);
+    letter-spacing: -.04em;
+}
+.stars-brand svg { width: 1.3em }
+.stars-brand span {
+    margin-left: .7em;
+    padding: .45em .85em;
+    border-radius: 2em;
+    color: #231842;
+    background: var(--gold);
+    font-size: .6em;
+    letter-spacing: .08em;
+}
+.fortune2-status-zone strong span { color: var(--gold) }
+.fortune2-status-zone small { color: #d6ceff; font-size: max(16px, .65em) }
+.fortune2-stage, .fortune2-result {
+    grid-area: 2 / 1;
+    grid-template-columns: 100%;
+    position: relative;
+    min-height: 0;
+    padding: 0 0 8vh;
+}
+.stars-wait img {
+    width: min(60vw, 42vh, 510px);
+    filter: drop-shadow(0 1.5vh 2vh #0e082977);
+}
+.stars-wait h1 { font-size: clamp(24px, min(5vw, 7vh), 86px); margin: 3vh 0 0; letter-spacing: -.03em }
+
+/* The seven slots stay centered even when a narrow screen crops the outer ones. */
+.fortune2-machine {
+    width: max(100vw, min(185vw, 810px));
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+}
+.fortune2-machine::before, .fortune2-machine::after, .fortune2-flow, .fortune2-item-inner::after { display: none }
+.fortune2-reel-wrap {
+    padding: 3vh 0;
+    background: #171832a8;
+    border-color: #c2afff47;
+    box-shadow: 0 18px 54px #0e082955;
+}
+.fortune2-reel-wrap::before { background: linear-gradient(to right, #111329, transparent) }
+.fortune2-reel-wrap::after { background: linear-gradient(to left, #111329, transparent) }
+.fortune2-arrow { background: none; box-shadow: none }
+.fortune2-arrow::before, .fortune2-arrow::after { border-width: min(2vw, 3vh); filter: drop-shadow(0 0 8px #ffdb8077) }
+.fortune2-arrow::before { border-bottom-width: 0 }
+.fortune2-arrow::after { border-top-width: 0 }
+.fortune2-reel { transition-timing-function: cubic-bezier(.16, .64, .2, 1) }
+.fortune2-item-inner {
+    display: grid;
+    place-items: center;
+    color: var(--gold);
+    font-size: clamp(16px, 2.6vw, 52px);
+    border-radius: min(2vw, 24px);
+    background: radial-gradient(ellipse at top left, #603664, transparent 68%), linear-gradient(130deg, #30254c, #1a2039);
+    box-shadow: inset 0 0 0 2px #c2afff54, 0 10px 20px #0e082977;
+}
+.fortune2-item-inner strong { font-size: max(14px, .72em); overflow-wrap: anywhere }
+.fortune2-item img, .fortune2-prize img { object-fit: contain; transform: none; background: #fafaff }
+.fortune2.is-revealed .fortune2-item.is-winning .fortune2-item-inner { animation: none; box-shadow: 0 0 0 3px var(--gold), 0 0 24px #ffdb80aa }
+.fortune2.is-revealed .fortune2-stage { transition-duration: .26s; transition-delay: .24s }
+.fortune2-result { transition-delay: .39s; transition-duration: .3s }
+.fortune2-prizes.is-count-1 { grid-template-columns: minmax(0, min(86vw, 62vh, 700px)) }
+.fortune2-prize {
+    display: grid;
+    justify-items: center;
+    align-content: center;
+    min-height: 26vh;
+    gap: 2vh;
+    padding: 3vh 2vw;
+    border-radius: clamp(16px, 3vh, 36px);
+    border-color: #ffdb8088;
+    background: linear-gradient(135deg, #483263, #202440 80%);
+    box-shadow: 0 20px 65px #100c2999, 0 0 56px #ffdb801a;
+}
+.fortune2-prize::before { display: none }
+.stars-win { color: var(--accent); font-size: clamp(14px, 2.5vh, 36px); font-weight: 750; letter-spacing: .14em; text-transform: uppercase }
+.fortune2-prize img { width: min(100%, 32vh); border-radius: 16px }
+.fortune2-prize h2 { font-size: clamp(22px, min(6vw, 5vh), 64px); color: var(--gold); margin: 0; overflow-wrap: anywhere }
+.fortune2-prize h2:nth-child(2) { font-size: clamp(30px, min(9vw, 7vh), 88px) }
+.fortune2.is-revealed .fortune2-prize { animation-duration: .45s; animation-delay: .39s }
+@media (max-height: 520px) {
+    .fortune2-status-zone { padding-top: 2vh }
+    .fortune2-stage, .fortune2-result { padding-bottom: 2vh }
+    .fortune2-item { aspect-ratio: auto; height: 43vh }
+}

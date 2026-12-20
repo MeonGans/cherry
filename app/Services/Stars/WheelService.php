@@ -29,6 +29,8 @@ final class WheelService
             if ($command === 'start') {
                 abort_unless($row->status === 'planned' && (! $row->wheel_starts_at || $row->wheel_starts_at <= $now->format('Y-m-d H:i:s.u')), 409);
                 $this->adapter->checkChest($class, $event);
+                // A cancellation after closing can leave two tickets of the same student together.
+                self::prepareQueue($class, $event);
                 $class->rows('wheel_events')->where('id', $event)->update(['status' => 'live', 'updated_at' => $now]);
                 $this->advance($class, $event);
 
@@ -91,6 +93,72 @@ final class WheelService
 
             return ['event_id' => $event, 'spin_id' => $spinId, 'result' => $result];
         });
+    }
+
+    /** Called under the event lock at exchange close and before the first ticket is announced. */
+    public static function prepareQueue(SchoolClass $class, int $event): void
+    {
+        $issued = $class->rows('tickets')->where('event_id', $event)->where('status', 'issued');
+        $tickets = (clone $issued)->orderBy('draw_order')->orderBy('id')->lockForUpdate()
+            ->get(['id', 'student_id', 'draw_order'])->all();
+        if (! $tickets) {
+            return;
+        }
+
+        $positions = array_column($tickets, 'draw_order');
+        if ($positions[0] === null) {
+            for ($i = count($tickets) - 1; $i > 0; $i--) {
+                $j = random_int(0, $i);
+                [$tickets[$i], $tickets[$j]] = [$tickets[$j], $tickets[$i]];
+            }
+        }
+        $order = self::interleave($tickets);
+        if ($positions[0] !== null) {
+            if ($order === array_column($tickets, 'id')) {
+                return;
+            }
+            // Free the unique positions before swapping them. Voided tickets keep their own slots.
+            $issued->update(['draw_order' => null]);
+        }
+        $now = StarsClock::now();
+        foreach ($order as $index => $id) {
+            $class->rows('tickets')->where('id', $id)->update(['draw_order' => $positions[$index] ?? $index + 1, 'updated_at' => $now]);
+        }
+    }
+
+    private static function interleave(array $tickets): array
+    {
+        $groups = [];
+        foreach (array_reverse($tickets, true) as $rank => $ticket) {
+            $groups[$ticket->student_id][$rank] = $ticket->id;
+        }
+
+        $order = [];
+        $last = null;
+        for ($left = count($tickets); $left > 0; $left--) {
+            $next = null;
+            foreach (array_keys($groups) as $student) {
+                if ($student === $last && count($groups) > 1) {
+                    continue;
+                }
+                // A majority must go first to leave enough other tickets as separators.
+                if (count($groups[$student]) * 2 > $left) {
+                    $next = $student;
+                    break;
+                }
+                // Otherwise use the earliest eligible ticket in the shuffled order.
+                if ($next === null || array_key_last($groups[$student]) < array_key_last($groups[$next])) {
+                    $next = $student;
+                }
+            }
+            $order[] = array_pop($groups[$next]);
+            if (! $groups[$next]) {
+                unset($groups[$next]);
+            }
+            $last = $next;
+        }
+
+        return $order;
     }
 
     private function advance(SchoolClass $class, int $event): void

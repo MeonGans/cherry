@@ -4,7 +4,7 @@ namespace App\Services\Stars;
 
 final class Release
 {
-    public const VERSION = '2.0.2';
+    public const VERSION = '2.0.3';
 
     public const BOT = self::VERSION;
 

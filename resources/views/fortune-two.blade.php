@@ -1,12 +1,13 @@
 @php
     $firstArrowSlot = $arrowSlotIndexes[0] ?? intdiv($visibleSlots, 2);
+    $spinSeconds = isset($screen) ? 5 : 11.8;
 @endphp
 <!DOCTYPE html>
 <html lang="uk">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Колесо фортуни 2.0</title>
+    <title>Колесо фортуни {{ isset($screen) ? '· Stars' : '2.0' }}</title>
     <style>
         * {
             box-sizing: border-box;
@@ -37,7 +38,7 @@
             --gold: #ffcf5a;
             --hot: #ff3d68;
             --visible-slots: 7;
-            --spin-duration: 11.8s;
+            --spin-duration: {{ $spinSeconds }}s;
             position: relative;
             min-height: 100vh;
             isolation: isolate;
@@ -709,13 +710,10 @@
                 text-align: center;
             }
         }
-        @isset($screen)
-        .fortune2-status-zone {width:92vw;text-align:center;font-size:clamp(20px,3vw,48px);top:6vh}
-        .fortune2-status-zone small {color:var(--gold);font-size:65%}
-        .fortune2-item-inner {display:grid;place-items:center;color:#282050;text-align:center;font-size:clamp(12px,1.5vw,32px)}
-        .fortune2-prize h2 {font-size:clamp(22px,3vw,52px)}
-        @endisset
     </style>
+    @isset($screen)
+        <link rel="stylesheet" href="/assets/stars/wheel.css?v={{ \App\Services\Stars\Release::VERSION }}">
+    @endisset
 </head>
 <body>
 <main
@@ -729,18 +727,22 @@
     style="--visible-slots: {{ $visibleSlots }}; --prize-count: {{ max($selectedCount, 1) }};"
 >
     <canvas class="fortune2-canvas" data-confetti></canvas>
-    <audio src="{{ asset('fort/audio/onion-capers-by-kevin-macleod-from-filmmusic-io.mp3') }}" data-audio preload="auto"></audio>
+    @unless(isset($screen))
+        <audio src="{{ asset('fort/audio/onion-capers-by-kevin-macleod-from-filmmusic-io.mp3') }}" data-audio preload="auto"></audio>
+    @endunless
 
     <div class="fortune2-status-zone">
         @isset($screen)
-            @if($screen['rehearsal'] ?? false)<strong style="background:#fcd34d;color:#312e81;padding:4px 12px;border-radius:8px">РЕПЕТИЦІЯ</strong>@endif
+            <div class="stars-brand">
+                <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#ffcf67" d="M14 1Q16 15 28 17 16 19 14 32 12 19 0 17 12 15 14 1"/><path fill="#bfafff" d="m26 0 1.6 4.4L32 6l-4.4 1.6L26 12l-1.6-4.4L20 6l4.4-1.6Z"/></svg>
+                Stars
+                @if($screen['rehearsal'] ?? false)<span>РЕПЕТИЦІЯ</span>@endif
+            </div>
             @if($nowPlaying = $screen['current'])
-                <strong>Зараз · №{{ $nowPlaying['number'] }} · {{ $nowPlaying['alias'] }}</strong>
+                <strong><span>Зараз · №{{ $nowPlaying['number'] }}</span> · {{ $nowPlaying['alias'] }}</strong>
                 @if($upNext = $screen['next'])
                     <small>Далі · №{{ $upNext['number'] }} · {{ $upNext['alias'] }}</small>
                 @endif
-            @else
-                <strong>{{ $screen['finished'] ? 'Дякуємо за участь!' : 'Колесо фортуни · Stars' }}</strong>
             @endif
         @else
         @if(session('success'))
@@ -803,6 +805,7 @@
                 <div class="fortune2-prizes is-count-{{ $selectedCount }}">
                     @foreach($prizes as $index => $prize)
                         <article class="fortune2-prize" style="--i: {{ $index }};">
+                            @isset($screen)<span class="stars-win">Виграш</span>@endisset
                             @if($prize['image_url'])
                                 <img src="{{ $prize['image_url'] }}" alt="{{ $prize['name'] }}">
                             @endif
@@ -829,7 +832,12 @@
     </section>
 
     @else
-        <section class="fortune2-stage"><h1>{{ $screen['current'] ? 'Готуємо обертання…' : 'CherryCamp' }}</h1></section>
+        <section class="fortune2-stage">
+            <div class="stars-wait">
+                <img src="/assets/stars/ui/ticket_gold.png" alt="">
+                <h1>{{ $screen['current'] ? 'Готуємо обертання…' : ($screen['finished'] ? 'Дякуємо за участь!' : 'Колесо фортуни') }}</h1>
+            </div>
+        </section>
     @endif
     @unless(isset($screen))
     <nav class="fortune2-picker" aria-label="Кількість призів">
@@ -857,24 +865,27 @@
 
 <script>
     const app = document.querySelector('[data-fortune-two]');
-    const reelWrap = document.querySelector('[data-reel-wrap]');
     const reel = document.querySelector('[data-reel]');
     @unless(isset($screen))
         const spinButton = document.querySelector('[data-spin]');
         const claimButton = document.querySelector('[data-claim]');
+        const audio = document.querySelector('[data-audio]');
+        let audioFadeTimer = null;
     @endunless
-    const audio = document.querySelector('[data-audio]');
     const canvas = document.querySelector('[data-confetti]');
     const ctx = canvas.getContext('2d');
     const canSpin = app.dataset.canSpin === '1';
     const visibleSlots = Number(app.dataset.visibleSlots || 7);
     const firstArrowSlot = Number(app.dataset.firstArrowSlot || 3);
     const targetStartIndex = Number(app.dataset.targetStartIndex || 0);
-    const spinDurationSeconds = 11.8;
+    const spinDurationSeconds = {{ $spinSeconds }};
     const maxTravelSlots = 30;
-    const colors = ['#eb3349', '#12b9c9', '#ffcf5a', '#ffffff', '#6ee7b7', '#f97316'];
+    @isset($screen)
+        const colors = ['#ffdb80', '#c2afff', '#fafaff', '#f993cd'];
+    @else
+        const colors = ['#eb3349', '#12b9c9', '#ffcf5a', '#ffffff', '#6ee7b7', '#f97316'];
+    @endisset
     const particles = [];
-    let audioFadeTimer = null;
 
     function sizeCanvas() {
         canvas.width = window.innerWidth * window.devicePixelRatio;
@@ -886,11 +897,9 @@
         return Number(getComputedStyle(app).getPropertyValue('--visible-slots')) || visibleSlots;
     }
 
-    function targetTranslateX() {
-        const slots = currentVisibleSlots();
-        const slotWidth = reelWrap.getBoundingClientRect().width / slots;
-
-        return (firstArrowSlot - targetStartIndex) * slotWidth;
+    function reelPosition(offset = 0) {
+        // A relative transform keeps the target aligned when entering fullscreen mid-spin.
+        return `translateX(${(firstArrowSlot - targetStartIndex + offset) * 100 / currentVisibleSlots()}%)`;
     }
 
     function travelSlotCount() {
@@ -900,20 +909,14 @@
         return Math.max(12, Math.min(maxTravelSlots, availableTail));
     }
 
-    function startTranslateX() {
-        const slots = currentVisibleSlots();
-        const slotWidth = reelWrap.getBoundingClientRect().width / slots;
-
-        return targetTranslateX() + (travelSlotCount() * slotWidth);
-    }
-
     function setReelToStart() {
         reel.style.transition = 'none';
-        reel.style.transform = `translateX(${startTranslateX()}px)`;
+        reel.style.transform = reelPosition(travelSlotCount());
         reel.offsetHeight;
         reel.style.transition = '';
     }
 
+    @unless(isset($screen))
     function playAudio() {
         if (!audio) {
             return;
@@ -940,8 +943,10 @@
             }, 140);
         }, fadeStart * 1000);
     }
+    @endunless
 
     function burst(amount, x = window.innerWidth / 2, y = window.innerHeight / 2) {
+        if (!particles.length) requestAnimationFrame(tick);
         for (let i = 0; i < amount; i++) {
             const angle = Math.random() * Math.PI * 2;
             const speed = 2 + Math.random() * 7;
@@ -971,18 +976,18 @@
             p.vy += p.gravity;
             p.vx *= 0.986;
 
-            const alpha = Math.max(0, 1 - p.life / p.ttl);
-            ctx.globalAlpha = alpha;
-            ctx.fillStyle = p.color;
-            ctx.fillRect(p.x, p.y, p.size, p.size * 1.7);
-
             if (p.life >= p.ttl) {
                 particles.splice(i, 1);
+                continue;
             }
+
+            ctx.globalAlpha = 1 - p.life / p.ttl;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(p.x, p.y, p.size, p.size * 1.7);
         }
 
         ctx.globalAlpha = 1;
-        requestAnimationFrame(tick);
+        if (particles.length) requestAnimationFrame(tick);
     }
 
     function spin() {
@@ -997,13 +1002,12 @@
         if (claimButton) {
             claimButton.disabled = true;
         }
-        @endunless
-
         playAudio();
         burst(80, window.innerWidth * 0.5, window.innerHeight * 0.45);
+        @endunless
 
         requestAnimationFrame(() => {
-            reel.style.transform = `translateX(${targetTranslateX()}px)`;
+            reel.style.transform = reelPosition();
         });
 
         window.setTimeout(() => {
@@ -1018,19 +1022,7 @@
         }, spinDurationSeconds * 1000);
     }
 
-    window.addEventListener('resize', () => {
-        sizeCanvas();
-        if (!reel) return;
-
-        if (app.classList.contains('is-revealed')) {
-            reel.style.transition = 'none';
-            reel.style.transform = `translateX(${targetTranslateX()}px)`;
-            reel.offsetHeight;
-            reel.style.transition = '';
-        } else {
-            setReelToStart();
-        }
-    });
+    window.addEventListener('resize', sizeCanvas);
 
     @isset($screen)
     const initial = {{ Illuminate\Support\Js::from($screen) }};
@@ -1060,7 +1052,6 @@
     sizeCanvas();
     if (reel) {
         setReelToStart();
-        tick();
         @isset($screen)
         if (canSpin) spin();
         @endisset

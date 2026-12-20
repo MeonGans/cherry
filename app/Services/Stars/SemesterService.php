@@ -28,15 +28,7 @@ final class SemesterService
         $now = StarsClock::now()->format('Y-m-d H:i:s.u');
         $scheduled = $window?->status === 'scheduled';
         if ($write && $scheduled && $now >= $window->closes_at) {
-            $tickets = $class->rows('tickets')->where('event_id', $event->id)->where('status', 'issued')
-                ->orderBy('id')->lockForUpdate()->pluck('id')->all();
-            for ($i = count($tickets) - 1; $i > 0; $i--) {
-                $j = random_int(0, $i);
-                [$tickets[$i], $tickets[$j]] = [$tickets[$j], $tickets[$i]];
-            }
-            foreach ($tickets as $index => $id) {
-                $class->rows('tickets')->where('id', $id)->update(['draw_order' => $index + 1, 'updated_at' => $now]);
-            }
+            WheelService::prepareQueue($class, $event->id);
             $next = $class->rows('semesters')->insertGetId($class->fields() + [
                 'name' => 'Семестр від '.\Carbon\CarbonImmutable::parse($window->closes_at, 'UTC')->setTimezone(StarsClock::kyiv())->toDateString(),
                 'starts_at' => $window->closes_at,

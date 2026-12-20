@@ -7,6 +7,7 @@ use App\Services\Stars\ClassAccess;
 use App\Services\Stars\Lab\Environment;
 use App\Services\Stars\Lab\Mirror;
 use App\Services\Stars\Lab\NotificationSamples;
+use App\Services\Stars\Release;
 use App\Services\Stars\Scheduling\Message;
 use App\Services\Stars\Scheduling\Outbox;
 use App\Services\Stars\StarsClock;
@@ -75,6 +76,56 @@ final class StarsLabTest extends TestCase
     private function snapshot(string $operation, array $fields = [])
     {
         return $this->postJson(self::ROOT.'admin/lab/snapshots', ['operation' => $operation] + $fields);
+    }
+
+    public function test_future_wheel_can_be_rehearsed_then_drawn_on_the_lab_clock_and_restored(): void
+    {
+        $this->scenario('seed');
+        $class = ClassAccess::current();
+        $event = $class->rows('wheel_events')->sole()->id;
+        $url = self::ROOT."admin/wheel/events/$event/";
+        $key = fn () => ['action_key' => (string) Str::uuid()];
+        $this->putJson($url.'exchange', $key() + [
+            'version' => 1, 'name' => '21 грудня', 'ticket_price' => 30, 'status' => 'scheduled',
+            'opens_at' => '2026-12-21T10:00', 'closes_at' => '2026-12-21T16:00', 'wheel_starts_at' => '2026-12-21T17:00',
+        ])->assertOk();
+        $this->putJson($url.'prizes', $key() + ['kind' => 'stars', 'stars_amount' => 50, 'quantity' => 10])->assertOk();
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('в порядку купівлі')->assertSee('lab#clock');
+        $this->snapshot('save', ['name' => 'До перевірки'])->assertRedirect();
+        $saved = $class->rows('lab_snapshots')->sole();
+        $path = self::ROOT."admin/wheel/rehearsal/$event";
+        $this->postJson("$path/start", ['student_id' => $class->activeStudents()->min('id')])->assertRedirect();
+        $run = ['run' => $this->get($path)->assertOk()->viewData('run')['id']];
+        $this->get("$path/screen")->assertOk()->assertSee('Т-1')->assertDontSee('CherryCamp');
+        $this->postJson("$path/spin", $run)->assertRedirect();
+        $this->get("$path/screen")->assertOk()->assertSee('РЕПЕТИЦІЯ')->assertSee('50 ⭐')
+            ->assertSee('wheel.css?v='.Release::VERSION)->assertSee('--spin-duration: 5s')->assertSee('spinDurationSeconds = 5;')
+            ->assertDontSee('<audio', false)->assertDontSee('playAudio')->assertDontSee('.mp3');
+        $this->postJson("$path/finish", $run)->assertRedirect();
+        $this->assertSame(10, $class->rows('wheel_prizes')->sole()->remaining_qty);
+        $this->assertSame(0, $class->rows('tickets')->count());
+
+        $this->scenario('time', ['local' => '2026-12-21T11:00']);
+        $this->scenario('tickets');
+        $this->scenario('crowd');
+        $this->scenario('time', ['local' => '2026-12-21T16:01']);
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertDontSee('в порядку купівлі');
+        $this->postJson($url.'start', $key())->assertConflict();
+        $this->scenario('time', ['local' => '2026-12-21T17:01']);
+        $this->postJson($url.'start', $key())->assertOk();
+        $queue = $class->rows('tickets')->orderBy('draw_order')->get();
+        $this->assertCount(33, $queue);
+        foreach ($queue->skip(1) as $i => $ticket) {
+            $this->assertNotSame($queue[$i - 1]->student_id, $ticket->student_id);
+        }
+        $this->postJson($url.'spin', $key() + ['ticket_id' => $queue[0]->id])->assertOk();
+        $this->assertSame(9, $class->rows('wheel_prizes')->sole()->remaining_qty);
+        $this->snapshot('restore', ['snapshot_id' => $saved->id, 'confirmed' => 1])->assertRedirect();
+        $this->assertSame('scheduled', $class->rows('exchanges')->sole()->status);
+        $this->assertSame(0, $class->rows('tickets')->count());
+        $this->assertSame(10, $class->rows('wheel_prizes')->sole()->remaining_qty);
+        $this->scenario('real');
+        Http::assertNothingSent();
     }
 
     public function test_restore_replays_the_same_tickets_and_stock_then_undo_recovers_the_finished_draw(): void
@@ -220,8 +271,10 @@ final class StarsLabTest extends TestCase
         $this->scenario('seed')->assertSessionHas('activation');
         $class = ClassAccess::current();
         $this->assertSame(30, $class->activeStudents()->count());
-        $this->get(self::ROOT.'app')->assertOk()->assertSee('/stars-test/mini/')->assertDontSee("fetch('/stars/mini/");
+        $this->get(self::ROOT.'app')->assertOk()->assertSee('/stars-test/mini/')->assertDontSee("fetch('/stars/mini/")
+            ->assertSee('mini.css?v='.Release::VERSION)->assertSee('mini.js?v='.Release::VERSION);
         $lab = $this->get(self::ROOT.'admin/lab')->assertOk()->assertSee('Стів')->assertSee('Тестові інструменти')
+            ->assertSee(Release::LABEL)->assertSee('admin.css?v='.Release::VERSION)
             ->assertSee('href="/stars/admin"', false);
         foreach (['snapshots', 'notifications', 'wheel', 'fireflies', 'clock', 'events'] as $anchor) {
             $lab->assertSee("lab#$anchor")->assertSee('id="'.$anchor.'"', false);
@@ -294,7 +347,7 @@ final class StarsLabTest extends TestCase
         $client = app(TelegramClient::class);
         $class = ClassAccess::current();
         $client->reply(12345, [$class, null, 'start']);
-        $label = \App\Services\Stars\Release::LABEL;
+        $label = Release::LABEL;
         Http::assertSent(fn ($r) => str_ends_with($r->url(), '/sendMessage') && str_contains($r['text'], $label));
         config(['stars.lab' => false]);
         $client->reply(12345, [$class, null, 'start']);

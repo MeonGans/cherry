@@ -17,6 +17,11 @@
         <a class="btn btn-outline-primary" target="_blank" rel="noopener" href="{{ route('stars.screen',$id) }}">На проєктор ↗</a>
     </div>
     <p class="text-lg">Зараз {{ $describe($current) }} · Далі {{ $describe($next) }}</p>
+    @if(!$live && !$finished && config('stars.lab'))
+        <p>Перевірити одне обертання без списань можна в <a href="{{ route('stars.rehearsal', $id) }}">репетиції колеса</a>.
+            Щоб перевірити всю чергу, спочатку <a href="{{ route('stars.lab') }}#snapshots">збережи клас</a>,
+            потім у розділі <a href="{{ route('stars.lab') }}#clock">«Час стенда»</a> вибери час після закриття обміну та початку Колеса.</p>
+    @endif
     <div class="flex flex-wrap gap-3">
         @if($event->status === 'planned' && $window?->status === 'closed')
             <form method="post" action="{{ $command('start') }}">
@@ -99,6 +104,9 @@
 </section>
 <section class="panel table-responsive">
     <h2 class="text-lg font-semibold" id="tickets">Квитки · {{ $tickets->count() }}</h2>
+    @if($window?->status !== 'closed')
+        <p>Зараз квитки показано в порядку купівлі. Після закриття обміну Колесо перемішає їх і чергуватиме учнів, доки це можливо.</p>
+    @endif
     <table class="table-hover table">
         <thead><tr><th>Квиток</th><th>Сплачено</th><th>Стан</th><th>Приз</th><th>Дії</th></tr></thead>
         <tbody>
