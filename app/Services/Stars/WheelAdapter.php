@@ -154,7 +154,8 @@ final class WheelAdapter
         $winner = $winners->first();
         $item = $winner->kind === 'chest' ? $items[random_int(0, $items->count() - 1)] : null;
         $sectors = $this->reel->buildReelItems($pool, $winners)->map(fn ($p) => [
-            'name' => $p->label, 'image_url' => $p->image,
+            'name' => $p->label,
+            'image_url' => $p->kind === 'chest' ? '/assets/stars/ui/chest_winter.png' : $p->image,
         ])->all();
 
         return [$winner, $item, ['version' => 1, 'kind' => $winner->kind, 'label' => $item?->name ?? $winner->label,

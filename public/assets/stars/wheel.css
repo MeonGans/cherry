@@ -113,6 +113,12 @@
 }
 .fortune2-item-inner strong { font-size: max(14px, .72em); overflow-wrap: anywhere }
 .fortune2-item img, .fortune2-prize img { object-fit: contain; transform: none; background: #fafaff }
+.fortune2 img[src="/assets/stars/ui/chest_winter.png"] {
+    padding: 5%;
+    background: transparent;
+    box-shadow: none;
+    filter: drop-shadow(0 5px 8px #100c2966);
+}
 .fortune2.is-revealed .fortune2-item.is-winning .fortune2-item-inner { animation: none; box-shadow: 0 0 0 3px var(--gold), 0 0 24px #ffdb80aa }
 .fortune2.is-revealed .fortune2-stage { transition-duration: .26s; transition-delay: .24s }
 .fortune2-result { transition-delay: .39s; transition-duration: .3s }

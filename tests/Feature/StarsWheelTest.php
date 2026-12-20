@@ -325,6 +325,34 @@ final class StarsWheelTest extends TestCase
         $this->mini('tickets')->assertJsonFragment(['prize' => '50 ⭐', 'claimed' => true])->assertJsonFragment(['status' => 'refunded']);
     }
 
+    public function test_chest_uses_the_prepared_artwork_on_both_projectors_and_keeps_the_won_item_name(): void
+    {
+        $image = '/assets/stars/ui/chest_winter.png';
+        $this->assertFileExists(public_path(ltrim($image, '/')));
+        $items = $this->class->rows('items')->where('channel', 'wheel')->pluck('name', 'id');
+        $this->admin('prizes', ['kind' => 'chest', 'quantity' => 1, 'items' => $items->keys()->all()])->assertOk();
+        $check = function (string $url) use ($image, $items) {
+            $result = $this->getJson("$url/state")->assertOk()->json('result');
+            $this->assertSame([$image], array_unique(array_column($result['sectors'], 'image_url')));
+            $this->assertContains($result['label'], $items->all());
+            $this->get("$url/screen")->assertOk()
+                ->assertSee('src="'.$image.'" alt="Скриня з прикрасою"', false)
+                ->assertSee('src="'.$image.'" alt="'.e($result['label']).'"', false)
+                ->assertSee($result['label'])->assertDontSee('<strong>Скриня з прикрасою</strong>', false);
+        };
+
+        $path = "wheel/rehearsal/$this->event";
+        $url = self::ROOT.'admin/'.$path;
+        $this->admin("/$path/start", ['student_id' => $this->student])->assertRedirect();
+        $run = ['run' => $this->get($url)->assertOk()->viewData('run')['id']];
+        $this->admin("/$path/spin", $run)->assertRedirect();
+        $check($url);
+        $this->admin("/$path/finish", $run)->assertRedirect();
+        $this->start(1);
+        $this->admin('spin', $this->current())->assertOk();
+        $check(self::ROOT."wheel/$this->event");
+    }
+
     public function test_inventory_eligibility_and_empty_pool(): void
     {
         $items = $this->class->rows('items')->where('channel', 'wheel')->whereNull('base_price')->pluck('id')->all();
