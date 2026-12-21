@@ -11,6 +11,9 @@
             @if($event)<a class="btn btn-outline-primary" href="{{ route('stars.rehearsal',$event->id) }}">Репетиція колеса</a>@endif
             <a class="btn btn-primary" href="{{ route('stars.products',['event'=>$event?->id]) }}">Фізичні товари</a>
             @if($event)<a class="btn" href="#prizes">Призовий фонд</a><a class="btn" href="#tickets">Квитки та виграші</a>@endif
+            @if($event?->status === 'live' || ($event?->status === 'finished' && $handover->isNotEmpty()))
+                <a class="btn" href="#handover">{{ $event->status === 'live' ? 'Завершення події' : 'Масове вручення' }}</a>
+            @endif
         </div>
     @endunless
     @if($settings)

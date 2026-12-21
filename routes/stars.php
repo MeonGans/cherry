@@ -87,6 +87,7 @@ Route::prefix(config('stars.lab') ? 'stars-test' : 'stars')->name('stars.')->mid
                 Route::put('prizes', 'prizes')->name('prizes');
                 Route::post('tickets/{ticket}/void', 'cancel')->whereNumber('ticket')->name('void');
                 Route::get('preview', 'preview')->name('preview');
+                Route::post('claim-many', 'claimMany')->name('claim-many');
                 Route::post('{command}', 'command')->whereIn('command', ['start', 'skip', 'spin', 'shown', 'finish'])->name('command');
             });
         });

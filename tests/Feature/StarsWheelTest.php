@@ -248,7 +248,8 @@ final class StarsWheelTest extends TestCase
         $ticket = $this->current();
         $this->admin('spin', $ticket)->assertConflict()->assertJsonPath('code', 'wheel_empty');
         $this->assertSame($ticket, $this->current());
-        $this->admin('finish', $this->admin('preview')->json() + ['confirmed' => 1])->assertOk();
+        $this->admin('finish', $this->admin('preview')->json() + ['confirmed' => 1, 'exclude_students' => [$this->student]])
+            ->assertOk()->assertJsonPath('claimed_count', 0);
         $this->pack($apply, 1);
         $this->assertSame(13, $this->class->rows('tickets')->where('status', 'used')->count());
         $this->mini('tickets')->assertJsonFragment(['prize' => 'Lion Mini', 'claimed' => false]);
@@ -596,6 +597,108 @@ final class StarsWheelTest extends TestCase
         }
     }
 
+    private function drawGiftsForTwoStudents(): array
+    {
+        $id = $this->admin('/wheel/products', ['name' => 'Lion Mini', 'quantity' => 5, 'value' => 0])->assertOk()->json('product_id');
+        $this->admin('prizes', ['kind' => 'physical', 'quantity' => 5, 'product_id' => $id])->assertOk();
+        $first = $this->student;
+        $this->grant(60);
+        $this->buy(2)->assertOk();
+        [$this->student, $this->token] = StarsWheelFixture::student($this->class, 2);
+        $this->grant(60);
+        $this->buy(2, 'second')->assertOk();
+        $this->at('16:00:00');
+        $this->admin('start')->assertOk();
+        for ($i = 0; $i < 4; $i++) {
+            $ticket = $this->current();
+            $this->admin('spin', $ticket)->assertOk();
+            $this->admin('shown', $ticket)->assertOk();
+        }
+
+        return [$first, $this->student];
+    }
+
+    public function test_finish_hands_over_all_prizes_once_and_groups_notifications_per_student(): void
+    {
+        $this->drawGiftsForTwoStudents();
+        $class = $this->class;
+        $form = $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Завершити подію')
+            ->assertSee('Призів до вручення · 4')->assertSee('name="notify" value="1" checked', false)
+            ->assertSee('name="exclude_students[]"', false)->assertSee('Secret Name 2');
+        $input = $form->viewData('preview') + ['confirmed' => 1];
+        $this->admin('finish', $input + ['exclude_students' => [999999]])->assertUnprocessable();
+        $this->admin('finish', $input + ['notify' => 'maybe'])->assertUnprocessable();
+        $this->admin('claim-many', $input)->assertConflict();
+        $this->assertSame(0, $class->rows('spins')->whereNotNull('claimed_at')->count());
+        $result = $this->admin('finish', $input, 'finish-once')->assertOk()
+            ->assertJsonPath('claimed_count', 4)->assertJsonPath('student_count', 2)->assertJsonPath('pending', [])->json();
+        $this->admin('finish', $input, 'finish-once')->assertExactJson($result);
+        $this->admin('finish', $input)->assertExactJson($result);
+        $this->admin('finish', $input + ['notify' => 0], 'finish-once')->assertConflict();
+        $this->assertSame(4, $class->rows('spins')->whereNotNull('claimed_at')->distinct()->count('claim_action_id'));
+        $this->assertSame(4, $class->rows('notices')->where('kind', 'wheel_claim')->count());
+        $this->assertSame(2, $class->rows('notices')->where('kind', 'wheel_claim')->distinct()->count('outbox_id'));
+        $this->assertSame(1, $class->rows('products')->sole()->quantity);
+        $this->assertSame(1, $class->rows('product_allocations')->sole()->quantity);
+        $this->assertSame(4, $class->rows('tickets')->where('status', 'used')->count());
+        $this->mini('tickets')->assertJsonPath('tickets.0.claimed', true)->assertJsonPath('tickets.1.claimed', true);
+        $this->get(self::ROOT.'admin/wheel')->assertOk()->assertSee('Вручено')->assertDontSee('Масове вручення');
+        Http::assertNothingSent();
+    }
+
+    public function test_finish_excludes_all_wins_of_one_student_and_can_claim_after_finish_silently(): void
+    {
+        [$first, $second] = $this->drawGiftsForTwoStudents();
+        $class = $this->class;
+        $url = self::ROOT."admin/wheel/events/$this->event/";
+        $input = ['preview' => $this->admin('preview')->json('preview'), 'confirmed' => '1', 'notify' => '0',
+            'exclude_students' => [(string) $second], 'action_key' => (string) Str::uuid()];
+        $this->post($url.'finish', $input)->assertRedirect()->assertSessionHas('success', fn ($s) => str_contains($s, 'Вручено призів · 2'));
+        $event = $class->rows('wheel_events')->sole();
+        $this->assertSame('finished', $event->status);
+        $this->assertSame(2, $class->rows('spins')->where('student_id', $first)->whereNotNull('claimed_at')->count());
+        $this->assertSame(2, $class->rows('spins')->where('student_id', $second)->whereNull('claimed_at')->count());
+        $this->mini('tickets')->assertJsonPath('tickets.0.claimed', false)->assertJsonPath('tickets.1.claimed', false);
+        $form = $this->get(self::ROOT."admin/wheel?event=$this->event")->assertOk()->assertSee('Масове вручення')
+            ->assertSee('Підтвердити вручення')->assertDontSee('Secret Name 1');
+        $batch = $form->viewData('preview') + ['confirmed' => 1, 'notify' => 0];
+        $this->postJson($url.'claim-many', $batch, ['Authorization' => 'Bearer '.$this->token])->assertForbidden();
+        $this->admin('claim-many', $batch + ['class_id' => 99999])->assertNotFound();
+        $this->admin('claim-many', $batch + ['exclude_students' => [$second]])->assertUnprocessable();
+        $this->admin('claim-many', ['confirmed' => 0] + $batch)->assertUnprocessable();
+        $this->admin('claim-many', $input)->assertConflict();
+        $result = $this->admin('claim-many', $batch, 'late')->assertOk()->assertJsonPath('claimed_count', 2)->json();
+        $this->admin('claim-many', $batch, 'late')->assertExactJson($result);
+        $this->admin('claim-many', $batch)->assertConflict();
+        $this->assertEquals($event, $class->rows('wheel_events')->sole());
+        $this->assertSame(0, $class->rows('notices')->where('kind', 'wheel_claim')->count());
+        $this->assertSame(1, $class->rows('products')->sole()->quantity);
+        $this->mini('tickets')->assertJsonPath('tickets.0.claimed', true)->assertJsonPath('tickets.1.claimed', true);
+        Http::assertNothingSent();
+    }
+
+    public function test_bulk_handover_rolls_back_and_rejects_an_outdated_selection(): void
+    {
+        $this->drawGiftsForTwoStudents();
+        $class = $this->class;
+        $input = $this->admin('preview')->json() + ['confirmed' => 1];
+        $remaining = 2;
+        DB::listen(function ($q) use (&$remaining) {
+            if (str_starts_with($q->sql, 'insert into') && str_contains($q->sql, 'stars_notices') && --$remaining === 0) {
+                throw new \RuntimeException('Simulated interruption during handover');
+            }
+        });
+        $this->admin('finish', $input)->assertStatus(500);
+        $this->assertSame('live', $class->rows('wheel_events')->sole()->status);
+        $this->assertSame(0, $class->rows('spins')->whereNotNull('claimed_at')->count());
+        $this->assertSame(0, $class->rows('notices')->where('kind', 'wheel_claim')->count());
+        $spin = $class->rows('spins')->first();
+        $this->admin("/wheel/spins/$spin->id/claim")->assertOk();
+        $this->admin('finish', $input)->assertConflict();
+        $this->admin('finish', $this->admin('preview')->json() + ['confirmed' => 1])->assertJsonPath('claimed_count', 3);
+        $this->assertSame(4, $class->rows('notices')->where('kind', 'wheel_claim')->count());
+    }
+
     public function test_physical_stock_rollback_then_late_handover_and_legacy_catches(): void
     {
         $source = new Product(['name' => 'Gift', 'quantity' => 5, 'value' => 1]);
@@ -744,10 +847,12 @@ final class StarsWheelTest extends TestCase
         $remaining = 2;
         $fail = 'stars_transactions';
         $this->admin('finish', $preview, 'stop')->assertStatus(500);
+        $this->assertNull($this->class->rows('spins')->sole()->claimed_at);
         $this->assertSame(100, $this->class->rows('students')->sole()->balance);
         $this->assertSame(0, $this->class->rows('tickets')->whereNotNull('refund_id')->count());
         $this->assertSame('live', $this->class->rows('wheel_events')->value('status'));
-        $this->admin('finish', $preview, 'stop')->assertOk();
+        $this->admin('finish', $preview, 'stop')->assertOk()->assertJsonPath('claimed_count', 1);
+        $this->assertNotNull($this->class->rows('spins')->sole()->claimed_at);
         $this->assertSame(190, $this->class->rows('students')->sole()->balance);
         $this->assertSame(220, $this->class->rows('students')->sole()->total_earned_stars);
         $this->assertSame(3, $this->class->rows('transactions')->where('kind', 'ticket_return')->whereNotNull('origin_id')->count());

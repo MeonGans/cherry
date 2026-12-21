@@ -150,16 +150,6 @@
         </tbody>
     </table>
 </section>
-@if($live)
-    <form method="post" action="{{ $command('finish') }}" class="panel space-y-3">
-        @include('stars.admin.key')
-        <input type="hidden" name="preview" value="{{ $preview['preview'] }}">
-        <h2 class="text-lg font-semibold">До повернення {{ $preview['count'] }} кв. · {{ $preview['total'] }} ⭐</h2>
-        <p>Невручені призи · {{ count($preview['pending']) }}</p>
-        @foreach($preview['pending'] as $ticket)
-            <p>{{ $describe($tickets[$ticket]) }} · {{ json_decode($spins[$ticket]->result_json,true)['label'] }}</p>
-        @endforeach
-        <label><input type="checkbox" name="confirmed" value="1" required> Підтверджую повернення й завершення розіграшу</label>
-        <button class="btn btn-danger">Завершити подію</button>
-    </form>
+@if($live || ($finished && $handover->isNotEmpty()))
+    @include('stars.admin.handover')
 @endif

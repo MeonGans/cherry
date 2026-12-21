@@ -36,9 +36,12 @@ final class WheelController
             $tickets = $class->rows('tickets')->where('event_id', $id)->orderBy('draw_order')->orderBy('id')->get()->keyBy('id');
             $spins = $class->rows('spins')->where('event_id', $id)->get()->keyBy('ticket_id');
             $stock = $this->adapter->stock($class, $id)->keyBy(fn ($p) => $p->stock_key ?? $p->prize_key);
+            $students = $class->rows('students')->orderBy('full_name')->get(['id', 'public_alias', 'full_name']);
             $data += compact('tickets', 'spins', 'stock') + [
-                'names' => $class->rows('students')->pluck('public_alias', 'id'),
-                'preview' => $this->wheel->preview($class, $id),
+                'names' => $students->pluck('public_alias', 'id'),
+                'claimNames' => $students->pluck('full_name', 'id'),
+                'handover' => $spins->whereNotNull('shown_at')->whereNull('claimed_at')->groupBy('student_id'),
+                'preview' => $this->wheel->preview($class, $id, $spins),
                 'capacity' => $this->adapter->capacity($class, $id, $stock, $tickets),
                 'products' => Product::catalog($class)->get(),
                 'series' => $this->adapter->series($class, $id)->get(),
@@ -51,9 +54,20 @@ final class WheelController
 
     private function done(Request $request, array $result, ?int $event = null)
     {
-        return $request->expectsJson() ? response()->json($result) :
-            redirect()->route($request->input('from') === 'settings' ? 'stars.settings' : 'stars.wheel', ['event' => $event ?? $result['event_id']])
-                ->with('success', $result['warning'] ?? 'Зміни збережено.');
+        if ($request->expectsJson()) {
+            return response()->json($result);
+        }
+        $message = $result['warning'] ?? 'Зміни збережено.';
+        if (isset($result['claimed_count'])) {
+            $message = $request->route('command') === 'finish' ? 'Подію завершено. ' : '';
+            $message .= "Вручено призів · {$result['claimed_count']}. Учнів · {$result['student_count']}.";
+            if ($result['claimed_count']) {
+                $message .= $result['notify'] ? ' Сповіщення за налаштуваннями учнів.' : ' Без сповіщень про вручення.';
+            }
+        }
+
+        return redirect()->route($request->input('from') === 'settings' ? 'stars.settings' : 'stars.wheel', ['event' => $event ?? $result['event_id']])
+                ->with('success', $message);
     }
 
     public function create(Request $request, ExchangeService $service)
@@ -101,5 +115,10 @@ final class WheelController
     public function claim(Request $request, int $spin)
     {
         return $this->done($request, $this->wheel->claim($request, $spin));
+    }
+
+    public function claimMany(Request $request, int $event)
+    {
+        return $this->done($request, $this->wheel->claimMany($request, $event));
     }
 }

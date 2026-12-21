@@ -93,6 +93,13 @@ button, summary { cursor: pointer }
 :disabled { opacity: .65; cursor: default }
 summary { font-weight: 600; padding-block: 4px }
 summary::marker { color: var(--accent) }
+#handover { scroll-margin-top: 84px }
+#handover [hidden] { display: none }
+#handover .recipients { max-height: 340px; overflow-y: auto; padding: 4px }
+#handover .recipient { display: flex; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer }
+#handover .recipient:has(:checked) { background: #fff7e3; border-color: #e6bd60 }
+#handover .recipient input { flex: none }
+#handover .recipient small { display: block; font-weight: 400; color: var(--muted); overflow-wrap: anywhere }
 details[open] > summary { margin-bottom: 12px }
 details + details, .refund + .refund, .price + .price { border-top: 1px solid var(--line); padding-top: 12px }
 .table-responsive { overflow-x: auto }
